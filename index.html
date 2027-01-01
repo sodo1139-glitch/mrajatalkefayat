@@ -1,0 +1,1698 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مراجعة الكفايات اللغوية — منصة الأسئلة التفاعلية</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-paper: #f7f6f2;
+      --surface: #ffffff;
+      --ink: #17191c;
+      --muted: #5c626e;
+      --border: #e5e2da;
+      --accent: #2d6a4f;
+      --accent-soft: #eaf4ef;
+    }
+    * { box-sizing: border-box; }
+    @font-face {
+      font-family: 'Thmanyah';
+      src: local('Thmanyah'), local('Thmanyah Sans'), local('IBM Plex Sans Arabic');
+      font-weight: 400 700;
+      font-display: swap;
+    }
+    body {
+      font-family: 'Thmanyah', 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+      background: var(--bg-paper);
+      color: var(--ink);
+      margin: 0;
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+    .bg-grid-letters {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(23, 25, 28, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(23, 25, 28, 0.055) 1px, transparent 1px);
+      background-size: 72px 72px;
+      animation: gridDrift 28s linear infinite;
+    }
+    @keyframes gridDrift {
+      0% { background-position: 0px 0px, 0px 0px; }
+      100% { background-position: 72px 72px, 72px 72px; }
+    }
+    .bg-letter {
+      position: absolute;
+      font-family: 'Thmanyah', 'IBM Plex Sans Arabic', sans-serif;
+      font-weight: 700;
+      color: rgba(23, 25, 28, 0.075);
+      user-select: none;
+      animation: letterFloat var(--dur, 18s) ease-in-out infinite alternate;
+    }
+    @keyframes letterFloat {
+      0% { transform: translate3d(0, 0, 0) rotate(-3deg); opacity: 0.45; }
+      50% { opacity: 0.9; }
+      100% { transform: translate3d(var(--dx, 14px), var(--dy, -22px), 0) rotate(4deg); opacity: 0.5; }
+    }
+    #app { position: relative; z-index: 1; }
+    .font-kufi { font-family: 'Thmanyah', 'IBM Plex Sans Arabic', sans-serif; }
+    .editorial-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 2px 10px rgba(23, 25, 28, 0.04);
+    }
+    .unit-strip {
+      height: 4px;
+      background: var(--accent);
+      border-radius: 999px 999px 0 0;
+    }
+    .option-btn {
+      transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.1s ease;
+    }
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .option-btn.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .option-btn.correct {
+      border-color: #15803d !important;
+      background: #dcfce7 !important;
+      color: #14532d !important;
+    }
+    .option-btn.wrong {
+      border-color: #b91c1c !important;
+      background: #fee2e2 !important;
+      color: #7f1d1d !important;
+    }
+    .option-btn.hint-correct {
+      border-color: #15803d !important;
+      background: #f0fdf4 !important;
+      box-shadow: inset 0 0 0 1px #15803d;
+    }
+    .nav-pill.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .toast-enter {
+      animation: toastIn 0.2s ease-out;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes viewBlurIn {
+      0% {
+        opacity: 0;
+        filter: blur(8px);
+        transform: translateY(10px) scale(0.992);
+      }
+      100% {
+        opacity: 1;
+        filter: blur(0);
+        transform: translateY(0) scale(1);
+      }
+    }
+    .view-enter {
+      animation: viewBlurIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .transition-veil {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      opacity: 0;
+      backdrop-filter: blur(0px);
+      background: rgba(247, 246, 242, 0.25);
+      transition: opacity 0.22s ease, backdrop-filter 0.22s ease;
+    }
+    .transition-veil.active {
+      opacity: 1;
+      backdrop-filter: blur(5px);
+    }
+    button {
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.2s ease,
+                  background-color 0.2s ease,
+                  border-color 0.2s ease,
+                  color 0.2s ease,
+                  filter 0.2s ease;
+    }
+    button:active:not(:disabled) {
+      transform: scale(0.965);
+    }
+    button.is-pressed {
+      transform: scale(0.96);
+      box-shadow: 0 0 0 3px rgba(45, 106, 79, 0.16);
+    }
+    .option-btn {
+      position: relative;
+      overflow: hidden;
+    }
+    .option-btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(23, 25, 28, 0.08) 0%, transparent 65%);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+    .option-btn:active::after,
+    .option-btn.is-pressed::after {
+      opacity: 1;
+    }
+    @keyframes componentFadeBlurIn {
+      0% {
+        opacity: 0;
+        filter: blur(7px);
+        transform: translateY(8px);
+      }
+      100% {
+        opacity: 1;
+        filter: blur(0);
+        transform: translateY(0);
+      }
+    }
+    header,
+    main > section,
+    .editorial-card,
+    aside,
+    .option-btn,
+    #questionGrid > button,
+    #reviewList > div,
+    #mistakesList > div,
+    #homeUnitsGrid > div {
+      animation: componentFadeBlurIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    #resultsView, #ownerView, #resultsView *, #ownerView * {
+      font-family: 'Thmanyah', 'IBM Plex Sans Arabic', system-ui, sans-serif !important;
+    }
+    body.supervisor-mode {
+      background: #f4f2ec;
+    }
+    body.supervisor-mode header {
+      background: #17191c;
+      color: #ffffff;
+      border-bottom-color: #2d3138;
+    }
+    body.supervisor-mode header h1,
+    body.supervisor-mode header #headerSubtitle {
+      color: #ffffff;
+    }
+    body.supervisor-mode header button {
+      color: #17191c;
+    }
+    body.supervisor-mode #ownerView .editorial-card {
+      border-color: #d97706;
+      background: #fffdf9;
+    }
+    @media print {
+      body { background: #ffffff !important; font-family: 'Thmanyah', 'IBM Plex Sans Arabic', sans-serif !important; }
+      .bg-grid-letters, #transitionVeil, #toast, header, #unitTabs, .no-print { display: none !important; }
+      #homeView, #quizView, #mistakesView { display: none !important; }
+      #resultsView { display: block !important; }
+      .editorial-card { box-shadow: none !important; border-color: #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="bgGridLetters" class="bg-grid-letters" aria-hidden="true"></div>
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Editorial Header -->
+    <header class="bg-white border-b border-[#e5e2da] sticky top-0 z-30">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div id="headerBadge" class="w-10 h-10 rounded-xl flex items-center justify-center text-white font-kufi font-bold text-lg bg-[#2d6a4f]">
+            ك
+          </div>
+          <div>
+            <h1 class="font-kufi font-bold text-lg sm:text-xl leading-tight text-[#17191c]">
+              مراجعة الكفايات اللغوية
+            </h1>
+            <p id="headerSubtitle" class="text-xs text-[#5c626e]">
+              الوحدة الأولى · الكفاية النحوية — بنك أسئلة تفاعلي
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap no-print">
+          <button id="btnHomeView" class="px-3.5 py-2 rounded-xl text-sm font-semibold border border-[#e5e2da] bg-[#f7f6f2] hover:bg-[#eceae3] transition">
+            الرئيسية
+          </button>
+          <button id="btnQuizView" class="px-3.5 py-2 rounded-xl text-sm font-semibold border border-[#e5e2da] bg-[#f7f6f2] hover:bg-[#eceae3] transition">
+            الاختبار
+          </button>
+          <button id="btnMistakesView" class="px-3.5 py-2 rounded-xl text-sm font-semibold border border-[#e5e2da] bg-white hover:bg-[#f7f6f2] transition flex items-center gap-2">
+            <span>الأخطاء والتدريب</span>
+            <span id="mistakesCountBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">0</span>
+          </button>
+          <button id="btnInstantToggle" class="px-3 py-2 rounded-xl text-sm font-medium border border-[#e5e2da] bg-white hover:bg-[#f7f6f2] transition" title="تبديل نمط التصحيح">
+            تصحيح فوري: <span id="instantLabel" class="font-bold text-[#2d6a4f]">مفعّل</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Unit Footer Strip (mirrors PDF bottom bar) -->
+      <div id="unitTabsBar" class="hidden border-t border-[#efece6] bg-[#faf9f6] pointer-events-none select-none">
+        <div id="unitTabs" class="max-w-6xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto py-2 text-xs sm:text-sm"></div>
+      </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+      <!-- Home View -->
+      <section id="homeView" class="max-w-3xl mx-auto space-y-4 py-2">
+        <!-- Box 1: Title + Subtitle -->
+        <div class="editorial-card p-6 sm:p-7 text-center space-y-1.5">
+          <h2 class="font-kufi font-bold text-2xl sm:text-3xl text-[#17191c]">مراجعة الكفايات اللغوية</h2>
+          <p class="text-sm sm:text-base text-[#5c626e]">تدرب لكي تثبت المعلومة</p>
+        </div>
+
+        <!-- Student Login & Class Card -->
+        <div id="studentLoginCard" class="editorial-card p-5 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-kufi font-bold text-base text-[#17191c]">تسجيل دخول الطالب</h3>
+            <span id="activeStudentBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-[#eaf4ef] text-[#2d6a4f] hidden"></span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-6">
+              <label for="studentNameInput" class="block text-xs font-bold text-[#5c626e] mb-1">اسم الطالب <span class="text-rose-700">*</span></label>
+              <input id="studentNameInput" type="text" placeholder="اكتب اسمك الكامل" class="w-full px-3.5 py-2.5 rounded-xl border border-[#e5e2da] bg-white text-sm focus:outline-none focus:border-[#17191c]" />
+            </div>
+            <div class="sm:col-span-4">
+              <label for="studentClassSelect" class="block text-xs font-bold text-[#5c626e] mb-1">الفصل <span class="text-rose-700">*</span></label>
+              <select id="studentClassSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-[#e5e2da] bg-white text-sm focus:outline-none focus:border-[#17191c]">
+                <option value="ثاني 1">ثاني 1</option>
+                <option value="ثاني 2">ثاني 2</option>
+                <option value="ثاني 3">ثاني 3</option>
+                <option value="ثاني 4">ثاني 4</option>
+                <option value="ثاني 5">ثاني 5</option>
+                <option value="ثاني 6">ثاني 6</option>
+                <option value="ثاني 7">ثاني 7</option>
+                <option value="ثاني 8">ثاني 8</option>
+                <option value="ثاني 9">ثاني 9</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2 flex items-end">
+              <button id="btnSaveStudentLogin" type="button" class="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-[#17191c] hover:opacity-95 transition">
+                حفظ
+              </button>
+            </div>
+          </div>
+          <p id="studentLoginMsg" class="text-xs text-[#5c626e]">يُحفظ اسمك وفصلك تلقائيًا في المتصفح قبل بدء التدريب أو المراجعة.</p>
+        </div>
+
+        <!-- Post-Login Training & Review Menus -->
+        <div id="postLoginMenus" class="hidden space-y-4 view-enter">
+        <!-- Box 2: Start Training -->
+        <button id="btnToggleTrainingMenu" type="button" class="editorial-card w-full p-5 sm:p-6 text-center font-kufi font-bold text-xl text-[#17191c] hover:border-[#17191c] transition flex items-center justify-center gap-3">
+          <span>ابدأ التدريب</span>
+          <span id="trainingMenuArrow" class="text-sm text-[#5c626e]">▼</span>
+        </button>
+
+        <!-- Expandable Training Selector Panel -->
+        <div id="trainingSelectorPanel" class="hidden editorial-card p-5 sm:p-6 space-y-5 view-enter">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-kufi font-bold text-sm text-[#17191c]">اختر الوحدات (وحدة واحدة، وحدتان، أو الكل)</h3>
+              <div class="flex items-center gap-2">
+                <button id="btnSelectAllUnits" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold border border-[#e5e2da] hover:bg-[#f7f6f2]">جميع الوحدات</button>
+                <button id="btnClearUnits" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#e5e2da] hover:bg-[#f7f6f2]">إلغاء التحديد</button>
+              </div>
+            </div>
+            <div id="selectorUnitsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          </div>
+
+          <div class="space-y-2.5 pt-3 border-t border-[#efece6]">
+            <h3 class="font-kufi font-bold text-sm text-[#17191c]">نوع الأسئلة</h3>
+            <div id="qTypeButtons" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button type="button" data-qtype="all" class="qtype-btn px-3 py-2 rounded-xl text-xs font-bold bg-[#17191c] text-white">كلاهما / الكل</button>
+              <button type="button" data-qtype="mcq" class="qtype-btn px-3 py-2 rounded-xl text-xs font-semibold border border-[#e5e2da] bg-white">اختيار من متعدد</button>
+              <button type="button" data-qtype="tf" class="qtype-btn px-3 py-2 rounded-xl text-xs font-semibold border border-[#e5e2da] bg-white">صح وخطأ</button>
+              <button type="button" data-qtype="match" class="qtype-btn px-3 py-2 rounded-xl text-xs font-semibold border border-[#e5e2da] bg-white">المزاوجة</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#efece6]">
+            <span id="selectorCountLabel" class="text-xs font-bold text-[#5c626e]">اختر وحدة أو أكثر</span>
+            <button id="btnLaunchSelectedTraining" type="button" class="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-[#2d6a4f] hover:opacity-95 transition">
+              انطلاق التدريب
+            </button>
+          </div>
+        </div>
+
+        <!-- Box 3: Review Questions -->
+        </div>
+
+        <!-- Hidden compatibility hooks -->
+        <button id="btnStartAllHome" class="hidden" aria-hidden="true"></button>
+        <button id="btnStartMistakesHome" class="hidden" aria-hidden="true"></button>
+        <button id="btnHomeOpenMistakesBank" class="hidden" aria-hidden="true"></button>
+        <span id="homeMistakesCount" class="hidden"></span>
+        <span id="homeTotalQuestions" class="hidden"></span>
+        <span id="homeMasteredCount" class="hidden"></span>
+        <div id="homeUnitsGrid" class="hidden"></div>
+      </section>
+
+            <!-- Quiz Workspace View -->
+      <section id="quizView" class="hidden space-y-5">
+        <!-- Control & Progress Bar -->
+        <div class="editorial-card overflow-hidden">
+          <div id="topStrip" class="unit-strip"></div>
+          <div class="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="unitPill" class="px-2.5 py-0.5 rounded-full text-xs font-bold text-white bg-[#2d6a4f]">الوحدة الأولى</span>
+                <span id="questionCounter" class="text-sm font-bold text-[#17191c]">السؤال 1 من 20</span>
+                <span id="drillBanner" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900">وضع التدرب على الأخطاء</span>
+              </div>
+              <div class="w-64 sm:w-80 h-2 bg-[#eceae3] rounded-full overflow-hidden">
+                <div id="progressBar" class="h-full rounded-full transition-all duration-300 bg-[#2d6a4f]" style="width: 5%"></div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <button id="btnShuffle" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#e5e2da] hover:bg-[#f7f6f2] transition">
+                خلط الأسئلة
+              </button>
+              <button id="btnResetUnit" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#e5e2da] hover:bg-[#f7f6f2] transition">
+                إعادة الوحدة
+              </button>
+              <button id="btnFinishQuiz" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-white bg-[#17191c] hover:bg-[#2d323a] transition">
+                إنهاء وعرض النتيجة
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Question Card -->
+          <div class="lg:col-span-8 editorial-card p-5 sm:p-7 space-y-6">
+            <div class="flex items-center justify-between gap-2 text-xs text-[#5c626e] border-b border-[#efece6] pb-3">
+              <span id="qTopicLabel" class="font-semibold">الكفاية النحوية</span>
+              <span id="qMasteryStatus" class="px-2 py-0.5 rounded-md bg-[#f7f6f2] text-[#5c626e]">جديد</span>
+            </div>
+
+            <h2 id="qText" class="text-lg sm:text-xl font-bold leading-relaxed text-[#17191c]"></h2>
+
+            <div id="optionsList" class="space-y-3"></div>
+
+            <!-- Feedback & Explanation Box -->
+            <div id="feedbackBox" class="hidden rounded-xl border p-4 space-y-2 text-sm">
+              <div class="flex items-center justify-between gap-2">
+                <span id="feedbackTitle" class="font-bold"></span>
+                <span id="feedbackTag" class="text-xs px-2 py-0.5 rounded-full font-semibold"></span>
+              </div>
+              <p id="feedbackExplanation" class="text-[#374151] leading-relaxed"></p>
+            </div>
+
+            <!-- Navigation Footer -->
+            <div class="flex items-center justify-between pt-3 border-t border-[#efece6] gap-3">
+              <button id="btnPrev" class="px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#e5e2da] hover:bg-[#f7f6f2] disabled:opacity-40 transition">
+                السابق
+              </button>
+              <div class="flex items-center gap-2">
+                <button id="btnCheckAnswer" class="hidden px-4 py-2.5 rounded-xl text-sm font-bold border border-[#e5e2da] bg-[#f7f6f2] hover:bg-[#e7e4dc] transition">
+                  تحقق من الإجابة
+                </button>
+                <button id="btnNext" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#2d6a4f] hover:opacity-95 transition">
+                  التالي
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Question Navigator Sidebar -->
+          <aside class="lg:col-span-4 editorial-card p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-kufi font-bold text-sm text-[#17191c]">خريطة الأسئلة</h3>
+              <span id="answeredSummary" class="text-xs text-[#5c626e]">0 / 20 مجاب</span>
+            </div>
+            <div id="questionGrid" class="grid grid-cols-5 gap-2"></div>
+            <div class="pt-3 border-t border-[#efece6] flex flex-wrap gap-3 text-xs text-[#5c626e]">
+              <span class="flex items-center gap-1.5"><i class="w-3 h-3 rounded bg-emerald-600 inline-block"></i> صائب</span>
+              <span class="flex items-center gap-1.5"><i class="w-3 h-3 rounded bg-rose-600 inline-block"></i> خاطئ</span>
+              <span class="flex items-center gap-1.5"><i class="w-3 h-3 rounded bg-[#17191c] inline-block"></i> محدد</span>
+              <span class="flex items-center gap-1.5"><i class="w-3 h-3 rounded bg-[#eceae3] inline-block"></i> لم يُحل</span>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Results & Review View -->
+      <section id="resultsView" class="hidden space-y-6">
+        <div class="editorial-card p-6 sm:p-8">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+            <div class="md:col-span-7 space-y-3">
+              <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#eaf4ef] text-[#2d6a4f]">تقرير النتيجة</span>
+              <h2 class="font-kufi font-bold text-2xl sm:text-3xl text-[#17191c]">
+                نتيجتك: <span id="scoreDisplay">0 / 0</span> (<span id="percentDisplay">0%</span>)
+              </h2>
+              <p id="resultMessage" class="text-sm sm:text-base text-[#5c626e]"></p>
+              <div class="flex flex-wrap gap-2.5 pt-2">
+                <button id="btnDrillWrongFromResults" class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-rose-700 hover:bg-rose-800 transition">
+                  التدرب على الأسئلة الخاطئة الآن
+                </button>
+                <button id="btnRetryUnitFromResults" class="px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#e5e2da] hover:bg-[#f7f6f2] transition">
+                  إعادة الاختبار
+                </button>
+                <button id="btnBackToQuizFromResults" class="px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#e5e2da] hover:bg-[#f7f6f2] transition">
+                  العودة للأسئلة
+                </button>
+              </div>
+            </div>
+            <div class="md:col-span-5">
+              <div class="relative h-56">
+                <canvas id="resultsChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wrong Answers Review -->
+        <div class="editorial-card p-5 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#efece6] pb-3">
+            <div>
+              <h3 class="font-kufi font-bold text-lg text-[#17191c]">مراجعة الأسئلة مع إجاباتها الخاطئة</h3>
+              <p class="text-xs text-[#5c626e]">مقارنة إجابتك بالإجابة الصحيحة المظللة في الملف مع التوضيح</p>
+            </div>
+            <div class="flex flex-wrap gap-2 no-print">
+              <button data-review-filter="wrong" class="review-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-[#17191c] text-white">الخاطئة فقط</button>
+              <button data-review-filter="all" class="review-filter px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#e5e2da]">جميع الأسئلة</button>
+              <button id="btnPrintCorrect" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800">طباعة الصحيحة</button>
+              <button id="btnPrintWrong" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-700 text-white hover:bg-rose-800">طباعة الخاطئة</button>
+            </div>
+          </div>
+          <div id="reviewList" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- Mistakes & Drill Bank View -->
+      <section id="mistakesView" class="hidden space-y-5">
+        <div class="editorial-card p-6 flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1">
+            <h2 class="font-kufi font-bold text-xl text-[#17191c]">بنك الأخطاء والتدريب المكثف</h2>
+            <p class="text-sm text-[#5c626e]">
+              تُحفظ هنا تلقائيًا كل الأسئلة التي أخطأت فيها عبر الجلسات لتتمكن من مراجعتها وإتقانها.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnStartMistakeDrill" class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-[#2d6a4f] hover:opacity-95 transition">
+              ابدأ جلسة تدرب على الأخطاء
+            </button>
+            <button id="btnClearMistakes" class="px-4 py-2.5 rounded-xl text-sm font-semibold border border-rose-200 text-rose-700 hover:bg-rose-50 transition">
+              مسح سجل الأخطاء
+            </button>
+          </div>
+        </div>
+
+        <div id="mistakesList" class="space-y-3"></div>
+      </section>
+
+      <!-- Full Questions Review Bank (All Questions + Correct Answers) -->
+      <section id="bankReviewView" class="hidden space-y-5">
+        <div class="editorial-card p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-kufi font-bold text-2xl text-[#17191c]">مراجعة جميع الأسئلة</h2>
+            <p class="text-xs sm:text-sm text-[#5c626e]">عرض كامل لجميع الأسئلة من الملف مع الإجابات الصحيحة والشروحات</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <select id="bankUnitFilter" class="px-3 py-2 rounded-xl text-xs font-bold border border-[#e5e2da] bg-white"></select>
+            <button id="btnPrintBankPdf" type="button" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#17191c] hover:opacity-95">طباعة PDF</button>
+          </div>
+        </div>
+        <div id="allQuestionsReviewList" class="space-y-3"></div>
+      </section>
+
+    <!-- Soft Blur Transition Veil -->
+    <div id="transitionVeil" class="transition-veil" aria-hidden="true"></div>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl bg-[#17191c] text-white text-sm font-semibold shadow-lg toast-enter"></div>
+  </div>
+
+  <script>
+    const UNITS = [
+      { id: 'u1', title: 'الوحدة الأولى', subtitle: 'الكفاية النحوية', color: '#2d6a4f', soft: '#eaf4ef' },
+      { id: 'u2', title: 'الوحدة الثانية', subtitle: 'الكفاية الإملائية', color: '#1d4ed8', soft: '#eff6ff' },
+      { id: 'u3', title: 'الوحدة الثالثة', subtitle: 'القراءة الناقدة', color: '#9a3412', soft: '#fff7ed' },
+      { id: 'u4_1', title: 'الرابعة · نموذج ١', subtitle: 'الكتابة العلمية', color: '#6b21a8', soft: '#faf5ff' },
+      { id: 'u4_2', title: 'الرابعة · نموذج ٢', subtitle: 'الكتابة العلمية', color: '#6b21a8', soft: '#faf5ff' },
+      { id: 'u5', title: 'الوحدة الخامسة', subtitle: 'التواصل الإقناعي', color: '#9f1239', soft: '#fff1f2' },
+      { id: 'u6', title: 'المزاوجة', subtitle: 'من جميع الوحدات', color: '#334155', soft: '#f1f5f9' },
+      { id: 'all', title: 'الوحدة الأولى', subtitle: 'الكفاية النحوية', color: '#2d6a4f', soft: '#eaf4ef' }
+    ];
+
+    const QUESTIONS = [
+      // الوحدة الأولى: الكفاية النحوية (20)
+      { id: 'u1_1', unit: 'u1', q: 'قال تعالى: «يسألونك عن الشهر الحرام قتال فيه». الصفة في الآية الكريمة:', opts: ['الشهر', 'الحرام', 'قتال'], ans: 1, exp: '«الحرام» نعت/صفة مجرورة تتبع المنعوت «الشهر».' },
+      { id: 'u1_2', unit: 'u1', q: 'التابع المقصود بالحكم بلا واسطة هو:', opts: ['البدل', 'الصفة', 'العطف'], ans: 0, exp: 'البدل هو التابع المقصود بالحكم بلا واسطة بينه وبين المبدل منه.' },
+      { id: 'u1_3', unit: 'u1', q: '«أنهاك أنهاك لا آلوك معذرة». نوع التوكيد:', opts: ['لفظي', 'معنوي', 'لفظي ومعنوي'], ans: 0, exp: 'تكرار الفعل «أنهاك» توكيد لفظي.' },
+      { id: 'u1_4', unit: 'u1', q: '«حضر الطلاب جميعهم»، «حضر الطلاب جميعًا»، «حضر جميع الطلاب». التوكيد المعنوي كلمة:', opts: ['جميعهم', 'جميعًا', 'جميع'], ans: 0, exp: '«جميعهم» اتصلت بضمير يعود على المؤكد ويمكن حذفها، أما «جميعًا» فحال.' },
+      { id: 'u1_5', unit: 'u1', q: '«نزلنا مكة فالمدينة». إعراب المدينة:', opts: ['معطوف عليه منصوب وعلامة نصبه الفتحة', 'معطوف منصوب وعلامة نصبه الفتحة', 'اسم مجرور وعلامة جره الكسرة'], ans: 1, exp: 'معطوفة بالفاء على «مكة» المنصوبة فهي منصوبة مثلها.' },
+      { id: 'u1_6', unit: 'u1', q: '«يا سامعًا الصوت، أجب». حكم المنادى:', opts: ['مبني على الضم', 'مجرور', 'منصوب'], ans: 2, exp: 'المنادى شبيه بالمضاف فيكون منصوبًا.' },
+      { id: 'u1_7', unit: 'u1', q: '«شاركت الفرق جميعها إلا فريقًا». المستثنى منه في الجملة السابقة:', opts: ['الفرق', 'جميعها', 'فريقًا'], ans: 0, exp: '«الفرق» هي المستثنى منه، و«فريقًا» مستثنى منصوب.' },
+      { id: 'u1_8', unit: 'u1', q: 'قال تعالى: «تسقى من عين آنية». كلمة آنية في الآية الكريمة:', opts: ['بدل', 'توكيد', 'صفة'], ans: 2, exp: '«آنية» صفة مجرورة لـ«عين».' },
+      { id: 'u1_9', unit: 'u1', q: '«أعجبت بخالد أخلاقه». كلمة أخلاقه بدل:', opts: ['مطابق', 'اشتمال', 'بعض من كل'], ans: 1, exp: 'الأخلاق معنى يشتمل عليه الشخص وليست جزءًا ماديًا منفصلًا.' },
+      { id: 'u1_10', unit: 'u1', q: '«حضر جميع الطلاب». اجعل كلمة «جميع» توكيدًا معنويًا وغيّر ما يلزم:', opts: ['حضر الطلاب جميعًا', 'حضر الطلاب جميعهم', 'حضر الطلاب أجمعين'], ans: 1, exp: 'بتأخيرها وإضافة ضمير يعود على الطلاب تصبح «جميعهم».' },
+      { id: 'u1_11', unit: 'u1', q: '«انقضى محرم ثم صفر». كلمة صفر معطوف:', opts: ['مرفوع', 'منصوب', 'مجرور'], ans: 0, exp: '«محرم» فاعل مرفوع، فالمعطوف «صفر» مرفوع.' },
+      { id: 'u1_12', unit: 'u1', q: '«يا متعلمون، اجتهدوا». نوع المنادى:', opts: ['علم مفرد', 'مضاف', 'نكرة مقصودة'], ans: 2, exp: '«متعلمون» نكرة مقصودة مبنية على الواو في محل نصب.' },
+      { id: 'u1_13', unit: 'u1', q: '«شارك في الحفل ٧ طلاب و١٥ طالبة». اكتب الأعداد بألفاظ عربية وغيّر ما يلزم:', opts: ['سبع طلاب وخمس عشرة طالبة', 'سبعة طلاب وخمس عشرة طالبة', 'سبع طلاب وخمس عشرة طالبة'], ans: 1, exp: 'العدد ٧ يخالف المعدود المذكر «طلاب» (سبعة)، و١٥ يوافق جزؤه الثاني المؤنث (خمس عشرة).' },
+      { id: 'u1_14', unit: 'u1', q: '«للفائز في المسابقة جائزة سيارة». إعراب كلمة سيارة:', opts: ['مفعول به', 'تمييز', 'بدل'], ans: 2, exp: 'بدل مطابق/بيان يوضح المقصود بالجائزة.' },
+      { id: 'u1_15', unit: 'u1', q: '«رأيت الطالبين كليهما». إعراب (كليهما):', opts: ['توكيد لفظي', 'توكيد معنوي', 'بدل مطابق'], ans: 1, exp: '«كليهما» من ألفاظ التوكيد المعنوي للمثنى.' },
+      { id: 'u1_16', unit: 'u1', q: 'تعجب من سرعة الأيام:', opts: ['الأيام سريعة جدًا', 'ما أسرع الأيام', 'هل الأيام سريعة'], ans: 1, exp: 'صيغة التعجب القياسية «ما أفعل» هي «ما أسرع الأيام».' },
+      { id: 'u1_17', unit: 'u1', q: '«ما غاب إلا محمد». إعراب كلمة (محمد):', opts: ['مستثنى', 'مستثنى منه', 'فاعل'], ans: 2, exp: 'الاستثناء مفرغ (ناقص منفي)، فتعرب «محمد» حسب موقعها: فاعل مرفوع.' },
+      { id: 'u1_18', unit: 'u1', q: '«مكثنا في مكة ٢ يوم». اكتب العدد بالألفاظ:', opts: ['مكثنا في مكة اثنين يومين', 'مكثنا في مكة يومين اثنين', 'مكثنا في مكة اثنين يوم'], ans: 1, exp: 'العدد ٢ يأتي نعتًا بعد المعدود: «يومين اثنين».' },
+      { id: 'u1_19', unit: 'u1', q: 'نتعجب من «نفع القراءة» فنقول:', opts: ['القراءة نافعة', 'ما نفع القراءة', 'ما أنفع القراءة'], ans: 2, exp: 'صيغة التعجب القياسية «ما أنفع القراءة».' },
+      { id: 'u1_20', unit: 'u1', q: '«حفظت القصيدة إلا بيتين». نوع الاستثناء:', opts: ['تام منفي', 'تام مثبت', 'ناقص منفي'], ans: 1, exp: 'المستثنى منه «القصيدة» مذكور والجملة مثبتة، فهو تام مثبت.' },
+
+      // الوحدة الثانية: الكفاية الإملائية (20)
+      { id: 'u2_1', unit: 'u2', q: 'المجموعة التي كتبت بشكل صحيح هي:', opts: ['مسعى – دعا – مهما', 'مسعى – دعى – مهما', 'مسعا – دعا – مهمى'], ans: 0, exp: 'مسعى (ألف لينة على صورة الياء)، دعا (ألف قائمة لأن أصلها واو)، مهما (حرف).' },
+      { id: 'u2_2', unit: 'u2', q: '«خرجتُ مبكرًا ولكن الطريق مزدحم» الخطأ في هذه الجملة هي الكلمة:', opts: ['مبكرًا', 'لكن', 'مزدحم'], ans: 1, exp: 'تُكتب «لكن» بألف بعد اللام نطقًا لا كتابة (من الكلمات التي يُحذف منها الألف).' },
+      { id: 'u2_3', unit: 'u2', q: 'من الكلمات التي تُزاد فيها الواو:', opts: ['أولات وأولئك', 'عمرو', 'كلاهما صواب'], ans: 2, exp: 'تُزاد الواو في «عمرو» للتفريق، وفي «أولات» و«أولئك» و«أولو».' },
+      { id: 'u2_4', unit: 'u2', q: 'اختر الكلمة المناسبة لإكمال الجملة: (مساحة هذه الأرض ...... متر)', opts: ['تسع مئة', 'تسعمئة', 'تسعة مئة'], ans: 0, exp: 'العدد ٩ يخالف المعدود المؤنث «مئة» (تسع مئة).' },
+      { id: 'u2_5', unit: 'u2', q: 'أسرع ...... أتأخر', opts: ['لئلا', 'لأن لا', 'لكي لا'], ans: 0, exp: 'تدغم «أن» الناصبة مع «لا» بعد اللام فتُكتب «لئلا».' },
+      { id: 'u2_6', unit: 'u2', q: 'كتبت الألف في كلمة «أعيا» قائمة:', opts: ['لأنها أكثر من ثلاثة أحرف', 'لأنها سبقت بياء', 'لأن أصل الألف واو'], ans: 1, exp: 'تُكتب الألف المتطرفة قائمة في الكلمة الرباعية فأكثر إذا سُبقت بياء.' },
+      { id: 'u2_7', unit: 'u2', q: '(جلستُ بجانب نهر ......) أكمل:', opts: ['جارٍ', 'جاري', 'جاريًا'], ans: 0, exp: 'اسم منقوص نكرة مجرور فتُحذف ياؤه ويُنوّن بالكسر: «جارٍ».' },
+      { id: 'u2_8', unit: 'u2', q: '«أنا من بدل بالكتب الصحابا ... لم أجد لي وافيًا إلا الكتابا». نوع الألف في كلمة «الكتابا»:', opts: ['ألف فارقة', 'ألف الإطلاق', 'ألف التثنية'], ans: 1, exp: 'ألف الإطلاق تُزاد في القافية الشعرية لإشباع حركة الفتح.' },
+      { id: 'u2_9', unit: 'u2', q: 'اختر الكلمة المناسبة لإكمال الجملة: (الأطباء ......)', opts: ['اجتهدوا', 'اجتهد', 'اجتهدو'], ans: 0, exp: 'واو الجماعة يتبعها الألف الفارقة في الأفعال: «اجتهدوا».' },
+      { id: 'u2_10', unit: 'u2', q: 'حدد المثال الذي فيه خطأ إملائي:', opts: ['كيفما اجتهدت نجحت', 'عندما اجتهدت نجحت', 'كل ما اجتهدت نجحت'], ans: 2, exp: '«كلما» توصل كلمة واحدة في الظرفية الشرطية.' },
+      { id: 'u2_11', unit: 'u2', q: 'سبب كتابة الألف المتطرفة على صورتها القائمة في كلمة (دنا):', opts: ['فعل ثلاثي أصل الألف واو', 'اسم ثلاثي أصل الألف ياء', 'من الحروف المستثناة'], ans: 0, exp: '«دنا» فعل ثلاثي أصل ألفه واو (يدنو).' },
+      { id: 'u2_12', unit: 'u2', q: 'تُحذف الألف من «الرحمن، إله، هذا»:', opts: ['خطًا ولفظًا', 'لفظًا لا خطًا', 'خطًا لا لفظًا'], ans: 2, exp: 'تُحذف في الرسم الإملائي (خطًا) وتُنطق (لفظًا).' },
+      { id: 'u2_13', unit: 'u2', q: 'حدد الجملة التي كتبت بشكل صحيح:', opts: ['يا ابن الأكرمين', 'يا بن الأكرمين', 'عمر ابن الخطاب'], ans: 1, exp: 'تُحذف همزة «ابن» إذا وقعت بعد ياء النداء.' },
+      { id: 'u2_14', unit: 'u2', q: 'ابتعدت ...... يغضب الله. أكمل الفراغ:', opts: ['عمّ', 'عن ما', 'عمّا'], ans: 2, exp: 'تدغم «عن» مع «ما» فتُكتب «عمّا».' },
+      { id: 'u2_15', unit: 'u2', q: '...... أيمن بالمعلم. أكمل الفراغ:', opts: ['اقتدا', 'اقتدى', 'اقتدي'], ans: 1, exp: '«اقتدى» فعل خماسي مختوم بألف لينة غير مسبوقة بياء فتُكتب على صورة الياء.' },
+      { id: 'u2_16', unit: 'u2', q: 'لا ...... لمنكر. أكمل الفراغ:', opts: ['تدعون', 'تدعو', 'تدعوا'], ans: 2, exp: 'في النهي عن المنكر لجمع الذكور تُحذف النون وتُزاد الألف الفارقة: «تدعوا».' },
+      { id: 'u2_17', unit: 'u2', q: 'الطلاب لن ...... عن الحضور. أكمل الفراغ:', opts: ['يتأخروا', 'يتأخرون', 'يتأخرو'], ans: 0, exp: 'ينصب الفعل المضارع بعد «لن» بحذف النون مع الألف الفارقة.' },
+      { id: 'u2_18', unit: 'u2', q: 'الكتابة الصحيحة لكلمة (الليمون) إذا دخل عليها حرف الجر اللام:', opts: ['للليمون', 'لليمون', 'ل لليمون'], ans: 1, exp: 'إذا بدأت الكلمة باللام ودخلت عليها لام الجر تُحذف لام «الـ» وتُدغم اللامان: «لليمون».' },
+      { id: 'u2_19', unit: 'u2', q: 'ممَّ يصنع الزجاج؟ وصل حرف الجر (مِن) بـ (ما):', opts: ['الشرطية', 'الموصولة', 'الاستفهامية'], ans: 2, exp: '«ممَّ» مكونة من «من» + «ما» الاستفهامية.' },
+      { id: 'u2_20', unit: 'u2', q: '«للإهمال نتائج وخيمة». كلمة «للإهمال» حُذفت منها:', opts: ['(أل)', 'همزة الوصل', 'اللام'], ans: 1, exp: 'عند دخول لام الجر على «الـ» تُحذف همزة الوصل خطًا.' },
+
+      // الوحدة الثالثة: القراءة الناقدة (20)
+      { id: 'u3_1', unit: 'u3', q: 'ما الغاية الكبرى من ممارسة (القراءة الناقدة) للنصوص الفكرية والأدبية؟', opts: ['التفاعل الواعي مع النص لفحص مضمونه وتقييم براهينه وتكوين رأي موضوعي مستقل', 'حفظ النصوص دون نقاش', 'تلخيص النص في جملة واحدة'], ans: 0, exp: 'الغاية الكبرى هي فحص المضمون وتقييم البراهين وتكوين حكم مستقل.' },
+      { id: 'u3_2', unit: 'u3', q: 'لا علاقة لخلفية الكاتب الثقافية أو بطريقة عرضه للموضوع أو تفسيره الحقائق.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ فخلفية الكاتب تؤثر بوضوح في انتقاء الحقائق وتفسيرها.' },
+      { id: 'u3_3', unit: 'u3', q: 'ما المفهوم الأدق للقراءة الناقدة مقارنة بالقراءة العادية؟', opts: ['التفاعل الفكري مع النص لإصدار حكم على قيمته ومصداقيته', 'قراءة العناوين فقط', 'السرعة في إنهاء الصفحة'], ans: 0, exp: 'القراءة الناقدة تتجاوز الفهم السطحي إلى التقييم وإصدار الحكم.' },
+      { id: 'u3_4', unit: 'u3', q: 'التمييز بين الحقيقة والرأي يعد من أهم المهارات الأساس التي تعتمد عليها القراءة الناقدة.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u3_5', unit: 'u3', q: 'أي من العبارات الآتية يمثل حقيقة تاريخية أو جغرافية يمكن إثباتها؟', opts: ['تأسست المملكة وتوحدت على يد الملك عبدالعزيز رحمه الله', 'المقال الأجمل في التاريخ', 'أفضل مدينة بلا منازع'], ans: 0, exp: 'تأسيس المملكة وتوحيدها واقعة تاريخية موثقة.' },
+      { id: 'u3_6', unit: 'u3', q: 'تطبيق الاعتماد على الاستمالات العاطفية البحتة وحدها دون براهين عقلية يعد مؤشرًا على قوة الاستدلال المنطقي للنص.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ الاستدلال المنطقي يقوم على الحجج والأدلة لا العاطفة وحدها.' },
+      { id: 'u3_7', unit: 'u3', q: 'اكتشاف التناقضات بين أفكار الكاتب في مواضع مختلفة من النص دليل واضح على قراءة واعية ومتبصرة.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u3_8', unit: 'u3', q: 'لاحظ قارئ أثناء تحليل مقال سياسي أن الكاتب يمدح طرفًا بعينه بشتى الوسائل ويتغاضى عن أخطائه، بينما يتصيّد في نقده الطرف الآخر، تسمى هذه الظاهرة في القراءة:', opts: ['التحيز وإسقاط الرأي الآخر', 'التلخيص الموضوعي', 'التحليل الإحصائي'], ans: 0, exp: 'يمثل ذلك انحيازًا واضحًا وميلًا غير متوازن.' },
+      { id: 'u3_9', unit: 'u3', q: 'عندما يكتب شخص مقالًا يشيد فيه بفاعلية جهاز طبي معين، ويتبين لاحقًا أنه الوكيل الحصري لبيعه، فإن القارئ الناقد يصف هذا النص تحت مظلة:', opts: ['التحيز التجاري والمصلحة الشخصية التي تضعف النص', 'الدليل العلمي المحايد', 'المراجعة النقدية المستقلة'], ans: 0, exp: 'المصلحة التجارية المباشرة تُضعف حيادية النص ومصداقيته.' },
+      { id: 'u3_10', unit: 'u3', q: 'أي من الخطوات التالية تمثل المرحلة الأخيرة والمهمة في عملية القراءة الناقدة المتكاملة؟', opts: ['إصدار حكم نهائي مدعوم بالأدلة حول جودة النص ومصداقيته', 'قراءة المقدمة فقط', 'تجاهل المصادر'], ans: 0, exp: 'المرحلة الختامية هي إصدار حكم معلّل بالأدلة.' },
+      { id: 'u3_11', unit: 'u3', q: 'الهدف الأسمى من مهارات القراءة الناقدة: تكوين رؤية عقلية مستقلة متزنة تجاه المقروء لا تنقاد وراء الدعاية المضللة.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u3_12', unit: 'u3', q: 'يعد الكاتب غير متحيز إذا اقتصرت مصادره على جهة واحدة فقط تدعم أفكاره وترفض آراء خصومه كليًا.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ الاقتصار على مصدر أحادي مؤيد يُعد تحيزًا.' },
+      { id: 'u3_13', unit: 'u3', q: 'في سياق مهارات القراءة الناقدة يقصد بالاستدلال المنطقي السليم:', opts: ['تقديم مقدمات صحيحة ومقبولة تؤدي بالضرورة إلى نتائج منطقية مدعومة بالبراهين', 'ترديد الشعارات الشائعة', 'الاعتماد على التخمين'], ans: 0, exp: 'الاستدلال السليم يربط المقدمات بالنتائج وفق قواعد المنطق.' },
+      { id: 'u3_14', unit: 'u3', q: 'ما الخطوة الختامية التي تعكس نجاح الطالب في ممارسة القراءة الناقدة لمقال مطول؟', opts: ['بناء حكم شخصي مستقل ومدلل عليه يحدد قيمة النص', 'نسخ فقرات من المقال', 'تغيير عنوان المقال'], ans: 0, exp: 'الحكم المستقل المدعوم بالأدلة هو ثمرة القراءة الناقدة.' },
+      { id: 'u3_15', unit: 'u3', q: 'القراءة الناقدة تقتصر على قبول الأفكار كما وردت في النص دون مناقشتها أو تمحيصها.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ القراءة الناقدة تقوم على الفحص والتمحيص.' },
+      { id: 'u3_16', unit: 'u3', q: 'أي من مهارات القراءة الناقدة الآتية تتعلق باكتشاف التناقضات في نص معين؟', opts: ['ملاحظة ما إذا كان الكاتب يتبنى رأيًا في بداية المقال وينقضه بأدلة معاكسة في نهايته دون مبرر', 'عدّ عدد الكلمات', 'تحديد نوع الخط'], ans: 0, exp: 'تعارض الموقف داخل النص دون مسوغ يُعد تناقضًا واضحًا.' },
+      { id: 'u3_17', unit: 'u3', q: 'التعميم المتسرع هو إصدار حكم عام وشامل على مجموعة كاملة بناء على عينة صغيرة جدًا أو غير ممثلة وهو استدلال ضعيف.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u3_18', unit: 'u3', q: 'عندما يكتشف القارئ الناقد أن كاتب المقال يرفض في الفقرة الأولى استخدام التكنولوجيا الحديثة تمامًا، ولكنه يعود في الفقرة الأخيرة ليؤكد أهمية التطبيقات الرقمية في التعليم، فإنه يواجه مهارة نقدية تتمثل في كشف:', opts: ['التناقض الفكري داخل النص', 'الاستعارة المكنية', 'التسلسل الزمني'], ans: 0, exp: 'مخالفة الخاتمة للمقدمة دون مبرر تمثل تناقضًا فكريًا.' },
+      { id: 'u3_19', unit: 'u3', q: 'يحق للقارئ الناقد أن يحكم على مصداقية النص دون الحاجة لفحص دقة الأدلة أو تتبع المعلومات.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ الحكم على المصداقية يستلزم فحص الأدلة.' },
+      { id: 'u3_20', unit: 'u3', q: 'تظهر التحيزات الشخصية عندما يميل الكاتب إلى فكرة أو جهة معينة لأسباب عاطفية أو مصلحية دون اعتبار للحقائق الموضوعية.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+
+      // الوحدة الرابعة: الكتابة العلمية — النموذج الأول (20)
+      { id: 'u4_1_1', unit: 'u4_1', q: 'من السمات الأساس للغة الكتابة العلمية:', opts: ['الدقة والوضوح والمباشرة', 'الغموض والإيحاء', 'الإكثار من المحسنات البديعية', 'الاعتماد على العاطفة الشخصية'], ans: 0, exp: 'تعتمد الكتابة العلمية على الدقة والوضوح وتجنب الزخرف اللفظي.' },
+      { id: 'u4_1_2', unit: 'u4_1', q: 'تهدف الكتابة العلمية إلى إقناع القارئ بالحقائق والأفكار عبر الدقة والمنطق.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u4_1_3', unit: 'u4_1', q: 'الاستدلال الذي ينتقل فيه العقل من مقدمات عامة ومسلّمات إلى نتيجة خاصة يسمى:', opts: ['الاستقرائي', 'التجريبي', 'الاستنباطي', 'التمثيلي'], ans: 2, exp: 'الاستنباط ينتقل من العام إلى الخاص.' },
+      { id: 'u4_1_4', unit: 'u4_1', q: 'الحياد والموضوعية يتعارضان مع الكتابة العلمية الجيدة.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ الحياد والموضوعية من ركائز الكتابة العلمية.' },
+      { id: 'u4_1_5', unit: 'u4_1', q: 'عند وصف علم من العلوم لشخص يجهله يستحسن البدء:', opts: ['بذكر أبرز الخلافات فيه بين علمائه', 'بتعريفه وبيان موضوعه العام', 'بنقد مناهجه القديمة', 'بعرض جداول إحصائية معقدة'], ans: 1, exp: 'البدء بالتعريف والموضوع العام يبني تصورًا أوليًا واضحًا.' },
+      { id: 'u4_1_6', unit: 'u4_1', q: 'المراجعة والتنقيح خطوة مهمة لتحسين دقة النص العلمي قبل اعتماده.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u4_1_7', unit: 'u4_1', q: 'تتميز المصطلحات في الكتابة العلمية بأنها:', opts: ['قابلة للتأويل المتعدد في السياق الواحد', 'عامية لتقريبها للعامة', 'متغيرة حسب مزاج الكاتب', 'محددة الدلالة ومتفق عليها في المجال العلمي'], ans: 3, exp: 'المصطلح العلمي منضبط الدلالة ومحدد في مجاله.' },
+      { id: 'u4_1_8', unit: 'u4_1', q: 'الاستدلال الاستقرائي ينتقل دائمًا من القاعدة العامة إلى الحالة الجزئية.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ الاستقراء ينتقل من الجزئيات إلى القاعدة العامة.' },
+      { id: 'u4_1_9', unit: 'u4_1', q: 'يقصد بالموضوعية في الكتابة العلمية:', opts: ['الانحياز لرأي الكاتب المفضل', 'تجرد النص من الأهواء والالتزام بالحقائق', 'كتابة النص بضمير المتكلم دائمًا', 'قبول أي معلومة دون فحص'], ans: 1, exp: 'الموضوعية تعني التجرد والالتزام بالحقائق والأدلة.' },
+      { id: 'u4_1_10', unit: 'u4_1', q: 'في الكتابة العلمية لا يشترط تقديم أدلة أو براهين لدعم الأحكام والآراء.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ كل حكم علمي يحتاج إلى برهان أو دليل.' },
+      { id: 'u4_1_11', unit: 'u4_1', q: 'تعد مهارة تنظيم المعلومات في الكتابة العلمية مهمة؛ لأنها:', opts: ['تجعل القراءة أصعب وأبطأ', 'تلغي الحاجة إلى العناوين والفقرات', 'تركّز على الشكل الخارجي فقط', 'تساعد على تتبع الفكرة وفهم العلاقة بين أجزائها'], ans: 3, exp: 'التنظيم المنطقي يوضح ترابط الأفكار.' },
+      { id: 'u4_1_12', unit: 'u4_1', q: 'من خطوات وصف التجربة العلمية ترتيب الخطوات التي يجب اتباعها والتقيد بها.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u4_1_13', unit: 'u4_1', q: 'البطالة والتقليد والغش أمثلة على الظواهر:', opts: ['الاجتماعية', 'الطبيعية', 'الفيزيائية', 'البيولوجية'], ans: 0, exp: 'ظواهر اجتماعية ترتبط بسلوك المجتمع.' },
+      { id: 'u4_1_14', unit: 'u4_1', q: 'الوضوح والبعد عن اللبس من أهم خصائص الأسلوب العلمي.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u4_1_15', unit: 'u4_1', q: 'في درس البرهنة يعتبر الاستشهاد بالآيات القرآنية والأحاديث النبوية من:', opts: ['التعريف والتصنيف', 'الملاحظة والاستقصاء', 'الدليل الشرعي', 'أمثلة مستخدمة في الواقع'], ans: 2, exp: 'الآيات والأحاديث تمثل دليلًا شرعيًا.' },
+      { id: 'u4_1_16', unit: 'u4_1', q: 'يمكن في الكتابة العلمية الاعتماد على الشائعات إذا كانت منتشرة بكثرة.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ الانتشار لا يغني عن التحقق العلمي.' },
+      { id: 'u4_1_17', unit: 'u4_1', q: 'ما الذي يحدد إذا كانت الكتابة علمية أو أدبية؟', opts: ['الأسلوب وطريقة عرض الأفكار', 'طول النص وعدد صفحاته', 'الموضوع الذي يعالجه الكاتب', 'شهرة الكاتب ومكانته العلمية'], ans: 0, exp: 'الأسلوب والمنهج في عرض الفكرة هما الفارق الأساس.' },
+      { id: 'u4_1_18', unit: 'u4_1', q: 'تحديد المصطلح العلمي يساعد على منع سوء الفهم أثناء القراءة.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u4_1_19', unit: 'u4_1', q: 'عند وصف تجربة علمية في أي خطوة يتم تحديد المواصفات والقياسات والشروط والأدوات؟', opts: ['التعريف', 'الأدوات', 'العمليات والخطوات', 'النتائج'], ans: 1, exp: 'تُحدَّد الأدوات ومواصفاتها وشروطها في بند الأدوات.' },
+      { id: 'u4_1_20', unit: 'u4_1', q: 'عند وصف المجال العلمي لا ينصح بالتطرق إلى المدلول اللغوي للمفهوم في أصل لغته.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ المدلول اللغوي يثري فهم المصطلح.' },
+
+      // الوحدة الرابعة: الكتابة العلمية — النموذج الثاني (20)
+      { id: 'u4_2_1', unit: 'u4_2', q: 'تعنى الكتابة العلمية في الكفايات اللغوية بشكل رئيس بـ:', opts: ['إثارة القلوب ودر العيون', 'الوصف الدقيق والبرهنة والاستدلال المنطقي', 'السرد القصصي الخيالي', 'النقد الأدبي البلاغي'], ans: 1, exp: 'جوهر الكتابة العلمية الوصف الدقيق والبرهنة.' },
+      { id: 'u4_2_2', unit: 'u4_2', q: 'ربط النتائج بالأسباب الحقيقية يعد من أسس الكتابة العلمية.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u4_2_3', unit: 'u4_2', q: 'أي مما يلي يعد من أساليب البرهنة في الكتابة العلمية؟', opts: ['القافية والسجع', 'المبالغة والتهويل', 'التورية والجناس', 'الاستدلال والشواهد والحقائق العلمية'], ans: 3, exp: 'البرهنة العلمية تعتمد على الشواهد والحقائق.' },
+      { id: 'u4_2_4', unit: 'u4_2', q: 'الأرقام والإحصاءات الدقيقة لا مكان لها في الكتابة العلمية.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ الأرقام والإحصاءات تعزز الدقة العلمية.' },
+      { id: 'u4_2_5', unit: 'u4_2', q: 'أي من العبارات التالية تعد برهانًا علميًا مقبولًا لإثبات قضية؟', opts: ['أعتقد أن هذا أفضل؛ لأنني أحبه', 'قال أحد الشعراء قديمًا ما يشبه ذلك', 'أظهرت التجارب المخبرية المتكررة ثبات النتيجة بنسبة ٩٨٪', 'الجميع يتحدث عن ذلك'], ans: 2, exp: 'التجارب المخبرية المتكررة دليل علمي معتبر.' },
+      { id: 'u4_2_6', unit: 'u4_2', q: 'التفسير العلمي لتجربة المغناطيس الكهربائي هو أن التيار يولد حوله مجالًا مغناطيسيًا مطابقًا للمجالات الناشئة من المغانط الطبيعية.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u4_2_7', unit: 'u4_2', q: 'عند عرض أقسام (علم ما) في نص وصفي علمي، فالهدف هو:', opts: ['توضيح مجالاته وفروعه وتنظيم الصورة الذهنية للقارئ', 'إطالة النص دون فائدة', 'عرض سيرة العلماء فقط', 'إثبات تفوقه على بقية العلوم'], ans: 0, exp: 'التقسيم يرتب الصورة الذهنية للقارئ.' },
+      { id: 'u4_2_8', unit: 'u4_2', q: 'يعد التناقض الداخلي في النص العلمي من علامات القوة والإبداع.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ التناقض يقدح في صحة النص العلمي.' },
+      { id: 'u4_2_9', unit: 'u4_2', q: 'ما الخطوة الأولى عند البدء في وصف ظاهرة علمية وفق الإجراءات المحددة في الدرس؟', opts: ['تحليل الظاهرة وشرحها', 'ذكر الأسباب والعوامل', 'ذكر المنافع والأضرار', 'تصنيف الظاهرة وتعريفها'], ans: 3, exp: 'يبدأ الوصف بتصنيف الظاهرة وتعريفها.' },
+      { id: 'u4_2_10', unit: 'u4_2', q: 'وصف الظاهرة وصفًا علميًا يتطلب ذكر العوامل والظروف التي قد تتغير فيها.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u4_2_11', unit: 'u4_2', q: 'ما العنصر الذي يتم فيه ذكر علاقة الظاهرة بالإنسان وأثرها عليه؟', opts: ['المنافع والأضرار', 'التعريف والتصنيف', 'الأسباب والعوامل', 'التحليل والشرح'], ans: 0, exp: 'عنصر المنافع والأضرار يوضح أثر الظاهرة على الإنسان.' },
+      { id: 'u4_2_12', unit: 'u4_2', q: 'منهج الاستقراء يبدأ بذكر قاعدة عامة ثم يطبقها على أمثلة جزئية.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ هذا وصف الاستنباط لا الاستقراء.' },
+      { id: 'u4_2_13', unit: 'u4_2', q: 'ما نوع الدليل أو الحجة المناسبة لإثبات قضية (تمدد المعادن بالحرارة)؟', opts: ['تطبيق القانون', 'الأدلة الشرعية', 'التطبيق العلمي والتجربة', 'الملاحظة الاجتماعية'], ans: 2, exp: 'تمدد المعادن يثبت بالتجربة العلمية.' },
+      { id: 'u4_2_14', unit: 'u4_2', q: 'خصائص النص العلمي ثلاث هي: المحتوى ومظاهر قوة النص والأسلوب.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u4_2_15', unit: 'u4_2', q: 'وفقًا للنص المعدل في وصف مجال الفيزياء، بماذا يهتم هذا العلم لخدمة الإنسان؟', opts: ['دراسة الأدب والتاريخ', 'تسخير الظواهر الطبيعية', 'حفظ النصوص القديمة', 'تصنيف الكائنات الحية فقط'], ans: 1, exp: 'الفيزياء تدرس الظواهر الطبيعية وتسخرها لخدمة الإنسان.' },
+      { id: 'u4_2_16', unit: 'u4_2', q: 'يفضل في الكتابة العلمية الاعتماد على الشائعات إذا كانت منتشرة بكثرة.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة.' },
+      { id: 'u4_2_17', unit: 'u4_2', q: 'إذا أردت إثبات صحة مقولة علمية بالاعتماد على الملاحظة والتجربة فأنت تستخدم البرهان:', opts: ['اللغوي', 'البلاغي', 'العاطفي', 'التجريبي'], ans: 3, exp: 'البرهان التجريبي يعتمد على الملاحظة والتجربة.' },
+      { id: 'u4_2_18', unit: 'u4_2', q: 'عند وصف تجربة علمية لا يشترط تحديد الأدوات اللازمة لتنفيذ التجربة.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ تحديد الأدوات شرط أساسي لإعادة التجربة والتحقق منها.' },
+      { id: 'u4_2_19', unit: 'u4_2', q: 'أي من الأسئلة التالية يستخدم مفتاحًا للتعريف بالمجال العلمي وموضوعه وأقسامه؟', opts: ['كيف؟', 'لماذا؟', 'ما؟', 'مَنْ؟'], ans: 2, exp: 'السؤال «ما؟» يفتح باب التعريف بالماهية والمجال.' },
+      { id: 'u4_2_20', unit: 'u4_2', q: 'البرهان المنطقي هو الوصول إلى استنتاجات عقلية من مقدمات مسلّم بها.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+
+      // الوحدة الخامسة: التواصل الإقناعي (10)
+      { id: 'u5_1', unit: 'u5', q: 'في نماذج التأثير، الموقف الذي يتنازل فيه الطرفان عن بعض مطالبهما للوصول إلى حل وسط أو صيغة اتفاق يُسمى:', opts: ['الإقناع', 'التفاوض', 'التعصب', 'الهجوم'], ans: 1, exp: 'التفاوض يقوم على التنازل المتبادل للوصول إلى تسوية.' },
+      { id: 'u5_2', unit: 'u5', q: 'أي من الأنماط الإدراكية التالية يستخدم مفردات مثل (ضوء، ظلال، ألوان، لمعان)؟', opts: ['النمط السمعي', 'النمط البصري', 'النمط الحسي', 'النمط الشعوري'], ans: 1, exp: 'مفردات الرؤية واللون ترتبط بالنمط البصري.' },
+      { id: 'u5_3', unit: 'u5', q: 'يحرص خبراء الدعاية على أن يجمعوا في إعلاناتهم بين الأنماط الإدراكية الثلاثة. لماذا؟', opts: ['ليقللوا تكلفة الإعلان', 'ليختصروا زمن الإعلان', 'ليتجنبوا استعمال الألفاظ الدقيقة', 'ليضمنوا إقبال الناس جميعًا على اختلاف أذواقهم'], ans: 3, exp: 'مخاطبة الأنماط جميعها توسّع دائرة الاستجابة.' },
+      { id: 'u5_4', unit: 'u5', q: 'أي من العوامل التالية يؤثر في مصداقية المتحدث بشكل مباشر؟', opts: ['طول القامة', 'مكانته وخبرته في الموضوع', 'نوع ملابسه', 'علو صوته'], ans: 1, exp: 'الخبرة والمكانة العلمية هما أساس المصداقية.' },
+      { id: 'u5_5', unit: 'u5', q: 'أي مما يلي يندرج تحت «الذكاء الذاتي» في التواصل؟', opts: ['الثقة بالنفس والوقوف عند حدود الإمكانيات', 'استخدام المجازات والتشبيهات', 'ترتيب الرسائل اللفظية منطقيًا', 'طرح أسئلة معبرة على المستمع'], ans: 0, exp: 'الذكاء الذاتي يشمل الوعي بالقدرات والثقة المتزنة بالنفس.' },
+      { id: 'u5_6', unit: 'u5', q: 'يعتمد التواصل الإقناعي فقط على المرسل ولا يهم استجابة المستقبل.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ التواصل عملية تفاعلية تعتمد على استجابة المستقبل.' },
+      { id: 'u5_7', unit: 'u5', q: 'اشتهر الرسول صلى الله عليه وسلم قبل البعثة بأنه (الصادق الأمين)؛ ولذلك تقبّل الناس دعوته واقتنعوا بها، وهذا يدل على أثر صفات المتحدث الأخلاقية في الإقناع.', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u5_8', unit: 'u5', q: 'من استراتيجيات كشف الكذب البحث عن التناقضات بين الرسائل الكلامية وغير الكلامية (لغة الجسد).', opts: ['صح', 'خطأ'], ans: 0, exp: 'عبارة صحيحة.' },
+      { id: 'u5_9', unit: 'u5', q: 'لجوء المتحدث إلى التسفيه والسخرية واستخدام العبارات الوصفية السيئة عند مناقشة الحجج المضادة يقوّي حجته ويخدمها.', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ التجريح يضعف الإقناع.' },
+      { id: 'u5_10', unit: 'u5', q: 'النمط السمعي في الإدراك يعتمد على مفردات مثل (خشن، ناعم، حار، بارد).', opts: ['صح', 'خطأ'], ans: 1, exp: 'عبارة خاطئة؛ هذه مفردات النمط الحسي/اللمسي.' },
+
+      // المزاوجة من جميع الوحدات (20)
+      { id: 'u6_1', unit: 'u6', q: 'زاوج العبارة: «لم أحفظ إلا بيتين (بيتين)»', opts: ['مفعول به منصوب وعلامة نصبه الياء', 'نوع الاستثناء هنا تام مثبت', 'منادى معرف بأل مسبوق بأيها', 'يكون بألفاظ مثل: نفس وعين وكل مع ضمير'], ans: 0, exp: 'الاستثناء مفرغ فتعرب «بيتين» مفعولًا به منصوبًا بالياء.' },
+      { id: 'u6_2', unit: 'u6', q: 'زاوج العبارة: «حضرت جميع مباريات المنتخب سوى مباراة واحدة»', opts: ['مفعول به منصوب وعلامة نصبه الياء', 'نوع الاستثناء هنا تام مثبت', 'نوع التابع بدل كل من كل', 'مثل: هذا قاضٍ'], ans: 1, exp: 'الجملة مثبتة والمستثنى منه مذكور.' },
+      { id: 'u6_3', unit: 'u6', q: 'زاوج العبارة: «نصر الله الإسلام بالخليفة عمر»', opts: ['نوع التابع بدل كل من كل', 'وقوعها بعد النداء', 'تُكتب هكذا (لِمَ)', 'نمط الترتيب الزمني'], ans: 0, exp: '«عمر» بدل مطابق (كل من كل) من «الخليفة».' },
+      { id: 'u6_4', unit: 'u6', q: 'زاوج العبارة: «يا أيها الرجل»', opts: ['منادى معرف بأل مسبوق بأيها', 'مفعول به منصوب وعلامة نصبه الياء', 'فهم تنظيم النص وبنائه', 'تجنب عبارات مثل جميع وكل'], ans: 0, exp: 'النداء للمعرف بأل يتوسطه «أيها» للمذكر.' },
+      { id: 'u6_5', unit: 'u6', q: 'زاوج العبارة: «التوكيد المعنوي»', opts: ['يكون بألفاظ مثل: نفس وعين وكل مع ضمير', 'مثل: هذا قاضٍ', 'تُكتب هكذا (لِمَ)', 'أداة التوصيل والرموز المستخدمة'], ans: 0, exp: 'التوكيد المعنوي بألفاظ محددة متصلة بضمير.' },
+      { id: 'u6_6', unit: 'u6', q: 'زاوج العبارة: «حذف ياء المنقوص المرفوع»', opts: ['مثل: هذا قاضٍ', 'وقوعها بعد النداء', 'تُكتب هكذا (لِمَ)', 'نوع الاستثناء هنا تام مثبت'], ans: 0, exp: '«قاضٍ» اسم منقوص نكرة مرفوع حُذفت ياؤه.' },
+      { id: 'u6_7', unit: 'u6', q: 'زاوج العبارة: «(يا بن عبدالله) سبب حذف همزة ابن»', opts: ['وقوعها بعد النداء', 'تُكتب هكذا (لِمَ)', 'مثل: هذا قاضٍ', 'التفكير الناقد (الحكم واتخاذ القرار)'], ans: 0, exp: 'تُحذف همزة ابن بعد حرف النداء.' },
+      { id: 'u6_8', unit: 'u6', q: 'زاوج العبارة: «عند دخول اللام على (ما) الاستفهامية»', opts: ['تُكتب هكذا (لِمَ)', 'وقوعها بعد النداء', 'ذكر فوائد الظاهرة أو علاقتها بالإنسان', 'المعرفة والثقة والحيادية والالتزام'], ans: 0, exp: 'تُحذف ألف «ما» الاستفهامية وتُكتب «لِمَ».' },
+      { id: 'u6_9', unit: 'u6', q: 'زاوج العبارة: «الموقف القرائي»', opts: ['ما يحيط بالقراءة من ظروف تسهل عمليتها أو تزيد من صعوبتها', 'توقع ما سيقع استنادًا إلى مؤشرات الحاضر', 'تركيب جهاز بحسب خطوات دليله الإرشادي', 'استخدام صفات وعبارات مادحة أو ذامة'], ans: 0, exp: 'الموقف القرائي يشمل سياق القراءة وظروفها.' },
+      { id: 'u6_10', unit: 'u6', q: 'زاوج العبارة: «قراءة الأحداث المستقبلية»', opts: ['توقع ما سيقع استنادًا إلى مؤشرات الحاضر', 'ما يحيط بالقراءة من ظروف تسهل عمليتها أو تزيد من صعوبتها', 'فهم تنظيم النص وبنائه', 'تجنب عبارات مثل جميع وكل'], ans: 0, exp: 'استشراف المستقبل بناءً على معطيات الحاضر.' },
+      { id: 'u6_11', unit: 'u6', q: 'زاوج العبارة: «اتباع التعليمات»', opts: ['تركيب جهاز بحسب خطوات دليله الإرشادي', 'نمط الترتيب الزمني', 'التفكير الناقد (الحكم واتخاذ القرار)', 'ذكر مصادر المعلومات على أن تكون أصيلة في الموضوع'], ans: 0, exp: 'تطبيق الإرشادات خطوة بخطوة.' },
+      { id: 'u6_12', unit: 'u6', q: 'زاوج العبارة: «ترتيب الأحداث من الأقدم للأحدث أو العكس»', opts: ['نمط الترتيب الزمني', 'فهم تنظيم النص وبنائه', 'التحيز', 'أداة التوصيل والرموز المستخدمة'], ans: 0, exp: 'ترتيب زمني تصاعدي أو تنازلي.' },
+      { id: 'u6_13', unit: 'u6', q: 'زاوج العبارة: «بيان الأقسام التي انقسم إليها الموضوع وترتيب فقراته»', opts: ['فهم تنظيم النص وبنائه', 'استخدام صفات وعبارات مادحة أو ذامة', 'ذكر فوائد الظاهرة أو علاقتها بالإنسان', 'المعرفة والثقة والحيادية والالتزام'], ans: 0, exp: 'تحليل البنية التنظيمية للنص.' },
+      { id: 'u6_14', unit: 'u6', q: 'زاوج العبارة: «التحيز»', opts: ['استخدام صفات وعبارات مادحة أو ذامة', 'التفكير الناقد (الحكم واتخاذ القرار)', 'تجنب عبارات مثل جميع وكل', 'أداة التوصيل والرموز المستخدمة'], ans: 0, exp: 'استخدام ألفاظ انحيازية للمدح أو الذم.' },
+      { id: 'u6_15', unit: 'u6', q: 'زاوج العبارة: «القبعة الزرقاء *»', opts: ['التفكير الناقد (الحكم واتخاذ القرار)', 'ذكر فوائد الظاهرة أو علاقتها بالإنسان', 'ذكر مصادر المعلومات على أن تكون أصيلة في الموضوع', 'ما يحيط بالقراءة من ظروف تسهل عمليتها أو تزيد من صعوبتها'], ans: 0, exp: 'القبعة الزرقاء ترتبط بإدارة التفكير والحكم واتخاذ القرار.' },
+      { id: 'u6_16', unit: 'u6', q: 'زاوج العبارة: «المنافع والأضرار»', opts: ['ذكر فوائد الظاهرة أو علاقتها بالإنسان', 'تجنب عبارات مثل جميع وكل', 'ذكر مصادر المعلومات على أن تكون أصيلة في الموضوع', 'توقع ما سيقع استنادًا إلى مؤشرات الحاضر'], ans: 0, exp: 'بيان الفوائد والمضار وأثرها على الإنسان.' },
+      { id: 'u6_17', unit: 'u6', q: 'زاوج العبارة: «خلو النص من التعميمات الواسعة»', opts: ['تجنب عبارات مثل جميع وكل', 'ذكر مصادر المعلومات على أن تكون أصيلة في الموضوع', 'أداة التوصيل والرموز المستخدمة', 'المعرفة والثقة والحيادية والالتزام'], ans: 0, exp: 'الحذر من التعميم المطلق غير المدعوم.' },
+      { id: 'u6_18', unit: 'u6', q: 'زاوج العبارة: «توثيق المعلومات»', opts: ['ذكر مصادر المعلومات على أن تكون أصيلة في الموضوع', 'أداة التوصيل والرموز المستخدمة', 'المعرفة والثقة والحيادية والالتزام', 'نمط الترتيب الزمني'], ans: 0, exp: 'إسناد المعلومات إلى مصادرها الموثوقة.' },
+      { id: 'u6_19', unit: 'u6', q: 'زاوج العبارة: «اللغة»', opts: ['أداة التوصيل والرموز المستخدمة', 'المعرفة والثقة والحيادية والالتزام', 'فهم تنظيم النص وبنائه', 'تجنب عبارات مثل جميع وكل'], ans: 0, exp: 'اللغة هي منظومة الرموز والأدوات الناقلة للمعنى.' },
+      { id: 'u6_20', unit: 'u6', q: 'زاوج العبارة: «المصداقية تتكون من»', opts: ['المعرفة والثقة والحيادية والالتزام', 'أداة التوصيل والرموز المستخدمة', 'ذكر فوائد الظاهرة أو علاقتها بالإنسان', 'استخدام صفات وعبارات مادحة أو ذامة'], ans: 0, exp: 'عناصر المصداقية الأربع كما وردت في المزاوجة.' }
+        ];
+
+    const STORAGE_KEY = 'kifayat_quiz_state_v1';
+    const LETTERS = ['أ', 'ب', 'ج', 'د'];
+
+    function loadPersisted() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { mistakes: {}, mastered: {} };
+        const parsed = JSON.parse(raw);
+        return {
+          mistakes: parsed.mistakes || {},
+          mastered: parsed.mastered || {}
+        };
+      } catch {
+        return { mistakes: {}, mastered: {} };
+      }
+    }
+
+    function savePersisted(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch {
+        // Fallback in-memory only
+      }
+    }
+
+    const persisted = loadPersisted();
+    const OWNER_PIN = '3241';
+    const SUPERVISOR_PIN = '3421';
+    const CLASS_SUPERVISOR_PINS = {
+      '7284': 'ثاني 1',
+      '1936': 'ثاني 2',
+      '8502': 'ثاني 3',
+      '4619': 'ثاني 4',
+      '3075': 'ثاني 5',
+      '9241': 'ثاني 6',
+      '5863': 'ثاني 7',
+      '2148': 'ثاني 8',
+      '6730': 'ثاني 9'
+    };
+    const STUDENTS_KEY = 'kifayat_owner_students_v1';
+    const STUDENT_PROFILE_KEY = 'kifayat_student_profile_v1';
+    const SUPERVISOR_AUTH_KEY = 'kifayat_supervisor_auth_v1';
+
+    function loadSupervisorAuth() {
+      try {
+        const raw = localStorage.getItem(SUPERVISOR_AUTH_KEY);
+        if (!raw) return { unlocked: false, lockedClass: null };
+        if (raw === '1') return { unlocked: true, lockedClass: 'all' };
+        return JSON.parse(raw);
+      } catch {
+        return { unlocked: false, lockedClass: null };
+      }
+    }
+
+    function saveSupervisorAuth(auth) {
+      try {
+        if (auth && auth.unlocked) localStorage.setItem(SUPERVISOR_AUTH_KEY, JSON.stringify(auth));
+        else localStorage.removeItem(SUPERVISOR_AUTH_KEY);
+      } catch {}
+    }
+
+    function loadStudentProfile() {
+      try {
+        const raw = localStorage.getItem(STUDENT_PROFILE_KEY);
+        if (!raw) return { name: '', className: 'ثاني 1' };
+        const p = JSON.parse(raw);
+        return { name: p.name || '', className: p.className || 'ثاني 1' };
+      } catch {
+        return { name: '', className: 'ثاني 1' };
+      }
+    }
+
+    function saveStudentProfile(profile) {
+      try {
+        localStorage.setItem(STUDENT_PROFILE_KEY, JSON.stringify(profile));
+      } catch {}
+    }
+
+    function loadStudentsRecords() {
+      try {
+        const raw = localStorage.getItem(STUDENTS_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveStudentsRecords(records) {
+      try {
+        localStorage.setItem(STUDENTS_KEY, JSON.stringify(records));
+      } catch {}
+    }
+
+    const state = {
+      role: 'trainee', // trainee | owner
+      ownerUnlocked: loadSupervisorAuth().unlocked,
+      lockedClass: loadSupervisorAuth().lockedClass,
+      studentProfile: loadStudentProfile(),
+      supervisorChoice: null,
+      ownerClassFilter: 'all',
+      students: loadStudentsRecords(),
+      view: 'home', // home | quiz | results | mistakes | owner
+      unitId: 'u1',
+      drillMode: false,
+      instantFeedback: true,
+      reviewFilter: 'wrong',
+      pool: [],
+      currentIndex: 0,
+      answers: {}, // qId -> chosenIdx
+      checked: {}, // qId -> true
+      chartInstance: null
+    };
+
+    function getUnitMeta(unitId) {
+      return UNITS.find(u => u.id === unitId) || UNITS[0];
+    }
+
+    function buildPool(unitId, drill = false) {
+      if (drill) {
+        const ids = Object.keys(persisted.mistakes);
+        const items = QUESTIONS.filter(q => ids.includes(q.id));
+        return items.length ? items : QUESTIONS.slice(0, 10);
+      }
+      if (unitId === 'all') return [...QUESTIONS];
+      return QUESTIONS.filter(q => q.unit === unitId);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function applyTheme(unitId) {
+      const meta = state.drillMode ? { color: '#b45309', soft: '#fffbeb', title: 'تدرب الأخطاء', subtitle: 'مراجعة الأسئلة الخاطئة المحفوظة' } : getUnitMeta(unitId);
+      document.documentElement.style.setProperty('--accent', meta.color);
+      document.documentElement.style.setProperty('--accent-soft', meta.soft);
+      document.getElementById('headerBadge').style.background = meta.color;
+      document.getElementById('topStrip').style.background = meta.color;
+      document.getElementById('unitPill').style.background = meta.color;
+      document.getElementById('unitPill').textContent = meta.title;
+      document.getElementById('headerSubtitle').textContent = `${meta.title} · ${meta.subtitle} — بنك أسئلة تفاعلي`;
+      document.getElementById('btnNext').style.background = meta.color;
+      const launchBtn = document.getElementById('btnLaunchSelectedTraining');
+      if (launchBtn) launchBtn.style.background = meta.color;
+      const toggleBtn = document.getElementById('btnToggleTrainingMenu');
+      if (toggleBtn) toggleBtn.style.borderColor = meta.color;
+    }
+
+    function renderUnitTabs() {
+      const bar = document.getElementById('unitTabsBar');
+      if (bar) bar.classList.toggle('hidden', state.view === 'home');
+      const container = document.getElementById('unitTabs');
+      container.innerHTML = '';
+      UNITS.forEach(u => {
+        const pill = document.createElement('span');
+        const active = !state.drillMode && state.unitId === u.id;
+        pill.className = `whitespace-nowrap px-3 py-1 rounded-lg text-xs font-semibold ${active ? 'text-white' : 'text-[#6b7280] bg-transparent'}`;
+        if (active) pill.style.background = u.color;
+        pill.textContent = u.title;
+        container.appendChild(pill);
+      });
+    }
+
+    function updateMistakesBadge() {
+      const count = Object.keys(persisted.mistakes).length;
+      document.getElementById('mistakesCountBadge').textContent = count;
+    }
+
+    function switchView(viewName) {
+      const prevView = state.view;
+      state.view = viewName;
+      const veil = document.getElementById('transitionVeil');
+      const map = {
+        home: 'homeView',
+        quiz: 'quizView',
+        results: 'resultsView',
+        mistakes: 'mistakesView',
+        owner: 'ownerView'
+      };
+
+      if (veil && prevView !== viewName) {
+        veil.classList.add('active');
+        clearTimeout(switchView._vt);
+        switchView._vt = setTimeout(() => veil.classList.remove('active'), 210);
+      }
+
+      Object.entries(map).forEach(([key, id]) => {
+        const el = document.getElementById(id);
+        const active = key === viewName;
+        el.classList.toggle('hidden', !active);
+        if (active) {
+          el.classList.remove('view-enter');
+          void el.offsetWidth;
+          el.classList.add('view-enter');
+        }
+      });
+
+      document.getElementById('btnHomeView').classList.toggle('bg-[#17191c]', viewName === 'home');
+      document.getElementById('btnHomeView').classList.toggle('text-white', viewName === 'home');
+      document.getElementById('btnQuizView').classList.toggle('bg-[#17191c]', viewName === 'quiz');
+      document.getElementById('btnQuizView').classList.toggle('text-white', viewName === 'quiz');
+      document.getElementById('btnMistakesView').classList.toggle('bg-[#17191c]', viewName === 'mistakes');
+      document.getElementById('btnMistakesView').classList.toggle('text-white', viewName === 'mistakes');
+
+      if (viewName === 'home') renderHomeView();
+      if (viewName === 'results') renderResults();
+      if (viewName === 'mistakes') renderMistakesBank();
+      document.getElementById('bankReviewView').classList.toggle('hidden', viewName !== 'bankReview');
+      if (viewName === 'bankReview') renderAllQuestionsReview();
+    }
+
+    function evaluateAnswer(q, chosenIdx) {
+      const isCorrect = chosenIdx === q.ans;
+      if (isCorrect) {
+        if (persisted.mistakes[q.id]) {
+          delete persisted.mistakes[q.id];
+          persisted.mastered[q.id] = true;
+        }
+      } else {
+        persisted.mistakes[q.id] = (persisted.mistakes[q.id] || 0) + 1;
+        delete persisted.mastered[q.id];
+      }
+      savePersisted(persisted);
+      updateMistakesBadge();
+    }
+
+    function selectOption(idx) {
+      const q = state.pool[state.currentIndex];
+      if (!q) return;
+      state.answers[q.id] = idx;
+      if (state.instantFeedback) {
+        state.checked[q.id] = true;
+        evaluateAnswer(q, idx);
+      }
+      renderQuestionCard();
+      renderQuestionGrid();
+    }
+
+    function checkCurrentAnswer() {
+      const q = state.pool[state.currentIndex];
+      if (!q || state.answers[q.id] === undefined) {
+        showToast('اختر إجابة أولًا قبل التحقق');
+        return;
+      }
+      state.checked[q.id] = true;
+      evaluateAnswer(q, state.answers[q.id]);
+      renderQuestionCard();
+      renderQuestionGrid();
+    }
+
+    function renderQuestionCard() {
+      const total = state.pool.length;
+      const q = state.pool[state.currentIndex];
+      if (!q) return;
+
+      const qUnit = getUnitMeta(q.unit);
+      const chosen = state.answers[q.id];
+      const isChecked = !!state.checked[q.id];
+
+      document.documentElement.style.setProperty('--accent', qUnit.color);
+      document.documentElement.style.setProperty('--accent-soft', qUnit.soft);
+      document.getElementById('topStrip').style.background = qUnit.color;
+      document.getElementById('unitPill').style.background = qUnit.color;
+      document.getElementById('unitPill').textContent = qUnit.title;
+      document.getElementById('progressBar').style.background = qUnit.color;
+      document.getElementById('btnNext').style.background = qUnit.color;
+      document.getElementById('questionCounter').textContent = `السؤال ${state.currentIndex + 1} من ${total}`;
+      document.getElementById('progressBar').style.width = `${((state.currentIndex + 1) / total) * 100}%`;
+      document.getElementById('drillBanner').classList.toggle('hidden', !state.drillMode);
+      const unitNumMap = {
+        u1: 'الوحدة الأولى',
+        u2: 'الوحدة الثانية',
+        u3: 'الوحدة الثالثة',
+        u4_1: 'الوحدة الرابعة (نموذج ١)',
+        u4_2: 'الوحدة الرابعة (نموذج ٢)',
+        u5: 'الوحدة الخامسة',
+        u6: 'الوحدة السادسة · المزاوجة'
+      };
+      const unitLabel = unitNumMap[q.unit] || qUnit.title;
+      document.getElementById('qTopicLabel').textContent = `${unitLabel} · ${qUnit.subtitle}`;
+
+      const masteryEl = document.getElementById('qMasteryStatus');
+      if (persisted.mistakes[q.id]) {
+        masteryEl.textContent = `سبق الخطأ (${persisted.mistakes[q.id]})`;
+        masteryEl.className = 'px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 font-semibold';
+      } else if (persisted.mastered[q.id]) {
+        masteryEl.textContent = 'تم إتقانه بعد خطأ';
+        masteryEl.className = 'px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-semibold';
+      } else {
+        masteryEl.textContent = 'بنك الملف';
+        masteryEl.className = 'px-2 py-0.5 rounded-md bg-[#f7f6f2] text-[#5c626e]';
+      }
+
+      document.getElementById('qText').textContent = q.q;
+
+      const optionsList = document.getElementById('optionsList');
+      optionsList.innerHTML = '';
+      q.opts.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'option-btn w-full text-right p-4 rounded-xl border border-[#e5e2da] bg-white flex items-center gap-3 font-medium';
+        if (chosen === idx) btn.classList.add('selected');
+
+        if (isChecked) {
+          if (idx === q.ans) btn.classList.add('correct');
+          else if (chosen === idx && idx !== q.ans) btn.classList.add('wrong');
+        }
+
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-lg border border-current/25 flex items-center justify-center text-xs font-bold shrink-0">${LETTERS[idx] || idx + 1}</span>
+          <span class="leading-relaxed">${optText}</span>
+        `;
+        btn.addEventListener('click', () => selectOption(idx));
+        optionsList.appendChild(btn);
+      });
+
+      const feedbackBox = document.getElementById('feedbackBox');
+      if (isChecked && chosen !== undefined) {
+        const ok = chosen === q.ans;
+        feedbackBox.classList.remove('hidden');
+        feedbackBox.className = `rounded-xl border p-4 space-y-1.5 text-sm ${ok ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'}`;
+        document.getElementById('feedbackTitle').textContent = ok ? 'إجابة صحيحة' : `إجابة غير صحيحة — الصحيح: ${LETTERS[q.ans]} (${q.opts[q.ans]})`;
+        document.getElementById('feedbackTitle').className = `font-bold ${ok ? 'text-emerald-900' : 'text-rose-900'}`;
+        document.getElementById('feedbackTag').textContent = ok ? 'أُضيف للإتقان' : 'حُفظ في بنك الأخطاء';
+        document.getElementById('feedbackTag').className = `text-xs px-2 py-0.5 rounded-full font-semibold ${ok ? 'bg-emerald-200/80 text-emerald-900' : 'bg-rose-200/80 text-rose-900'}`;
+        document.getElementById('feedbackExplanation').textContent = q.exp;
+      } else {
+        feedbackBox.classList.add('hidden');
+      }
+
+      document.getElementById('btnPrev').disabled = state.currentIndex === 0;
+      document.getElementById('btnCheckAnswer').classList.toggle('hidden', state.instantFeedback);
+      document.getElementById('btnNext').textContent = state.currentIndex === total - 1 ? 'عرض النتيجة' : 'التالي';
+    }
+
+    function renderQuestionGrid() {
+      const grid = document.getElementById('questionGrid');
+      grid.innerHTML = '';
+      let answeredCount = 0;
+
+      state.pool.forEach((q, idx) => {
+        const chosen = state.answers[q.id];
+        const isChecked = !!state.checked[q.id];
+        if (chosen !== undefined) answeredCount++;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        let cls = 'h-9 rounded-lg text-xs font-bold transition border ';
+        if (idx === state.currentIndex) {
+          cls += 'bg-[#17191c] text-white border-[#17191c]';
+        } else if (isChecked && chosen === q.ans) {
+          cls += 'bg-emerald-600 text-white border-emerald-600';
+        } else if (isChecked && chosen !== q.ans) {
+          cls += 'bg-rose-600 text-white border-rose-600';
+        } else if (chosen !== undefined) {
+          cls += 'bg-amber-100 text-amber-900 border-amber-300';
+        } else {
+          cls += 'bg-[#f7f6f2] text-[#374151] border-[#e5e2da] hover:bg-[#e7e4dc]';
+        }
+        btn.className = cls;
+        btn.textContent = idx + 1;
+        btn.addEventListener('click', () => {
+          state.currentIndex = idx;
+          renderQuestionCard();
+          renderQuestionGrid();
+        });
+        grid.appendChild(btn);
+      });
+
+      document.getElementById('answeredSummary').textContent = `${answeredCount} / ${state.pool.length} مجاب`;
+    }
+
+    function finalizeAndShowResults() {
+      let correct = 0;
+      state.pool.forEach(q => {
+        const chosen = state.answers[q.id];
+        if (chosen === q.ans) correct++;
+        if (chosen !== undefined && !state.checked[q.id]) {
+          state.checked[q.id] = true;
+          evaluateAnswer(q, chosen);
+        }
+      });
+      if (state.pool.length && Object.keys(state.answers).length > 0) {
+        const unitTitle = getUnitMeta(state.unitId).title;
+        const studentName = (state.studentProfile.name || '').trim() || 'متدرب بدون اسم';
+        state.students.unshift({
+          name: studentName,
+          className: state.studentProfile.className || 'ثاني 1',
+          unit: unitTitle,
+          score: correct,
+          total: state.pool.length,
+          completed: true
+        });
+        state.students = state.students.slice(0, 25);
+        saveStudentsRecords(state.students);
+      }
+      switchView('results');
+    }
+
+
+    function renderResults() {
+      const total = state.pool.length;
+      let correct = 0;
+      let wrong = 0;
+      let skipped = 0;
+
+      state.pool.forEach(q => {
+        const chosen = state.answers[q.id];
+        if (chosen === undefined) skipped++;
+        else if (chosen === q.ans) correct++;
+        else wrong++;
+      });
+
+      const pct = total ? Math.round((correct / total) * 100) : 0;
+      document.getElementById('scoreDisplay').textContent = `${correct} / ${total}`;
+      document.getElementById('percentDisplay').textContent = `${pct}%`;
+      document.getElementById('resultMessage').textContent =
+        pct >= 85 ? 'ممتاز! إتقان مرتفع لكفايات هذا القسم.' :
+        pct >= 65 ? 'جيد جدًا، راجع الأسئلة الخاطئة لتثبيت القواعد.' :
+        'يُنصح ببدء جلسة تدرب على الأسئلة الخاطئة لإتقان المفاهيم.';
+
+      const ctx = document.getElementById('resultsChart');
+      if (state.chartInstance) state.chartInstance.destroy();
+      state.chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['صائب', 'خاطئ', 'لم يُحل'],
+          datasets: [{
+            data: [correct, wrong, skipped],
+            backgroundColor: ['#15803d', '#b91c1c', '#d1d5db'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+
+      renderReviewList();
+    }
+
+    function renderReviewList() {
+      const list = document.getElementById('reviewList');
+      list.innerHTML = '';
+
+      const items = state.pool.filter(q => {
+        const chosen = state.answers[q.id];
+        if (state.reviewFilter === 'all') return true;
+        return chosen !== q.ans;
+      });
+
+      if (!items.length) {
+        list.innerHTML = '<div class="p-6 text-center rounded-xl bg-emerald-50 text-emerald-900 font-semibold">رائع! لا توجد أسئلة خاطئة في هذه الجلسة.</div>';
+        return;
+      }
+
+      items.forEach(q => {
+        const chosen = state.answers[q.id];
+        const ok = chosen === q.ans;
+        const card = document.createElement('div');
+        card.className = `p-4 rounded-xl border ${ok ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-200 bg-rose-50/40'} space-y-2`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-[#374151]">${getUnitMeta(q.unit).title}</span>
+            <span class="px-2 py-0.5 rounded-full font-bold ${ok ? 'bg-emerald-200 text-emerald-900' : 'bg-rose-200 text-rose-900'}">${ok ? 'صائب' : 'خاطئ'}</span>
+          </div>
+          <p class="font-bold text-[#17191c]">${q.q}</p>
+          <div class="text-sm flex flex-wrap gap-4">
+            <span class="text-rose-800">إجابتك: <strong>${chosen !== undefined ? `${LETTERS[chosen]} — ${q.opts[chosen]}` : 'لم تُجب'}</strong></span>
+            <span class="text-emerald-800">الصحيحة: <strong>${LETTERS[q.ans]} — ${q.opts[q.ans]}</strong></span>
+          </div>
+          <p class="text-xs text-[#4b5563] leading-relaxed">${q.exp}</p>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function renderMistakesBank() {
+      const list = document.getElementById('mistakesList');
+      list.innerHTML = '';
+      const ids = Object.keys(persisted.mistakes);
+
+      if (!ids.length) {
+        list.innerHTML = '<div class="editorial-card p-8 text-center text-[#5c626e]">لا توجد أسئلة خاطئة محفوظة حاليًا. أي سؤال تخطئ فيه سيظهر هنا تلقائيًا للتدرب عليه.</div>';
+        return;
+      }
+
+      ids.forEach(id => {
+        const q = QUESTIONS.find(item => item.id === id);
+        if (!q) return;
+        const count = persisted.mistakes[id];
+        const card = document.createElement('div');
+        card.className = 'editorial-card p-4 sm:p-5 flex flex-wrap items-start justify-between gap-4';
+        card.innerHTML = `
+          <div class="space-y-1.5 max-w-3xl">
+            <div class="flex items-center gap-2 text-xs">
+              <span class="px-2 py-0.5 rounded-md bg-[#f7f6f2] font-bold text-[#374151]">${getUnitMeta(q.unit).title}</span>
+              <span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 font-bold">تكرر الخطأ ${count} مرة</span>
+            </div>
+            <p class="font-bold text-[#17191c]">${q.q}</p>
+            <p class="text-sm text-emerald-800 font-semibold">الإجابة الصحيحة: ${LETTERS[q.ans]} — ${q.opts[q.ans]}</p>
+            <p class="text-xs text-[#5c626e]">${q.exp}</p>
+          </div>
+          <button data-practice-id="${q.id}" class="practice-one px-3.5 py-2 rounded-xl text-xs font-bold bg-[#17191c] text-white hover:opacity-90 transition">
+            تدرب على هذا السؤال
+          </button>
+        `;
+        list.appendChild(card);
+      });
+
+      list.querySelectorAll('.practice-one').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = QUESTIONS.find(item => item.id === btn.dataset.practiceId);
+          if (!target) return;
+          state.drillMode = true;
+          state.pool = [target];
+          state.currentIndex = 0;
+          state.answers = {};
+          state.checked = {};
+          switchView('quiz');
+          renderAll();
+        });
+      });
+    }
+
+    function getQuestionType(q) {
+      if (q.unit === 'u6') return 'match';
+      if (q.opts.length === 2 && q.opts[0] === 'صح' && q.opts[1] === 'خطأ') return 'tf';
+      return 'mcq';
+    }
+
+    const homeSelection = {
+      units: new Set(UNITS.filter(u => u.id !== 'all').map(u => u.id)),
+      qType: 'all'
+    };
+
+    function getFilteredHomePool() {
+      return QUESTIONS.filter(q => {
+        if (!homeSelection.units.has(q.unit)) return false;
+        if (homeSelection.qType === 'all') return true;
+        return getQuestionType(q) === homeSelection.qType;
+      });
+    }
+
+    function renderHomeView() {
+      const mistakesCount = Object.keys(persisted.mistakes).length;
+      document.getElementById('homeMistakesCount').textContent = mistakesCount;
+
+      const grid = document.getElementById('selectorUnitsGrid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      UNITS.filter(u => u.id !== 'all').forEach(u => {
+        const selected = homeSelection.units.has(u.id);
+        const count = QUESTIONS.filter(q => q.unit === u.id).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `p-3 rounded-xl border text-right flex items-center justify-between gap-2 transition ${selected ? 'border-[#17191c] bg-[#f7f6f2] font-bold' : 'border-[#e5e2da] bg-white text-[#4b5563]'}`;
+        btn.innerHTML = `
+          <span>${u.title} <span class="text-xs font-normal text-[#5c626e]">(${u.subtitle})</span></span>
+          <span class="text-xs px-2 py-0.5 rounded-full text-white" style="background:${u.color}">${count}</span>
+        `;
+        btn.addEventListener('click', () => {
+          if (homeSelection.units.has(u.id)) homeSelection.units.delete(u.id);
+          else homeSelection.units.add(u.id);
+          if (homeSelection.units.size === 1) {
+            state.unitId = [...homeSelection.units][0];
+            applyTheme(state.unitId);
+          } else if (homeSelection.units.size > 1) {
+            state.unitId = 'all';
+            applyTheme('all');
+          }
+          renderHomeView();
+        });
+        grid.appendChild(btn);
+      });
+
+      const countEl = document.getElementById('selectorCountLabel');
+      const poolLen = getFilteredHomePool().length;
+      countEl.textContent = `الأسئلة المتاحة: ${poolLen} سؤال (${homeSelection.units.size} وحدة مختارة)`;
+    }
+
+    function initBackgroundLetters() {
+      const host = document.getElementById('bgGridLetters');
+      if (!host) return;
+      const letters = ['أ', 'ب', 'ج', 'د', 'ك', 'ن', 'ل', 'م', 'ح', 'ص', 'ع', 'ق'];
+      const count = 24;
+      host.innerHTML = '';
+      for (let i = 0; i < count; i++) {
+        const span = document.createElement('span');
+        span.className = 'bg-letter';
+        span.textContent = letters[i % letters.length];
+        span.style.left = `${(i * 19) % 94}%`;
+        span.style.top = `${(i * 29) % 92}%`;
+        span.style.fontSize = `${26 + (i % 4) * 14}px`;
+        span.style.setProperty('--dur', `${14 + (i % 7) * 3}s`);
+        span.style.setProperty('--dx', `${(i % 2 === 0 ? 1 : -1) * (12 + (i % 5) * 6)}px`);
+        span.style.setProperty('--dy', `${(i % 3 === 0 ? -1 : 1) * (14 + (i % 4) * 6)}px`);
+        host.appendChild(span);
+      }
+    }
+
+
+    function renderAll() {
+      applyTheme(state.unitId);
+      renderUnitTabs();
+      updateMistakesBadge();
+      if (state.view === 'home') renderHomeView();
+      renderQuestionCard();
+      renderQuestionGrid();
+    }
+
+    // Bind Controls
+    document.getElementById('btnHomeView').addEventListener('click', () => switchView('home'));
+    document.getElementById('btnStartAllHome').addEventListener('click', () => {
+      state.drillMode = false;
+      state.unitId = 'all';
+      state.pool = buildPool('all', false);
+      state.currentIndex = 0;
+      state.answers = {};
+      state.checked = {};
+      switchView('quiz');
+      renderAll();
+    });
+    document.getElementById('btnToggleTrainingMenu').addEventListener('click', () => {
+      const panel = document.getElementById('trainingSelectorPanel');
+      const arrow = document.getElementById('trainingMenuArrow');
+      const opening = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !opening);
+      arrow.textContent = opening ? '▲' : '▼';
+      renderHomeView();
+    });
+
+    document.getElementById('btnSelectAllUnits').addEventListener('click', () => {
+      homeSelection.units = new Set(UNITS.filter(u => u.id !== 'all').map(u => u.id));
+      renderHomeView();
+    });
+
+    document.getElementById('btnClearUnits').addEventListener('click', () => {
+      homeSelection.units.clear();
+      renderHomeView();
+    });
+
+    document.querySelectorAll('.qtype-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        homeSelection.qType = btn.dataset.qtype;
+        document.querySelectorAll('.qtype-btn').forEach(b => {
+          const active = b === btn;
+          b.className = `qtype-btn px-3 py-2 rounded-xl text-xs ${active ? 'font-bold bg-[#17191c] text-white' : 'font-semibold border border-[#e5e2da] bg-white'}`;
+        });
+        renderHomeView();
+      });
+    });
+
+    function ensureStudentLoggedIn() {
+      if (state.studentProfile && state.studentProfile.name) return true;
+      const input = document.getElementById('studentNameInput');
+      if (input) input.focus();
+      showToast('يرجى إدخال اسمك واختيار فصلك أولًا (تسجيل لمرة واحدة)');
+      return false;
+    }
+
+    document.getElementById('btnLaunchSelectedTraining').addEventListener('click', () => {
+      if (!ensureStudentLoggedIn()) return;
+      const pool = getFilteredHomePool();
+      if (!pool.length) {
+        showToast('اختر وحدة واحدة على الأقل ونوع أسئلة متاح');
+        return;
+      }
+      state.drillMode = false;
+      state.unitId = homeSelection.units.size === 1 ? [...homeSelection.units][0] : 'all';
+      state.pool = [...pool];
+      state.currentIndex = 0;
+      state.answers = {};
+      state.checked = {};
+      applyTheme(state.unitId);
+      switchView('quiz');
+      renderAll();
+    });
+    document.getElementById('btnHomeOpenMistakesBank').addEventListener('click', () => {
+      switchView('mistakes');
+    });
+    document.getElementById('btnStartMistakesHome').addEventListener('click', () => {
+      if (!Object.keys(persisted.mistakes).length) {
+        showToast('لا توجد أخطاء محفوظة للتدرب عليها');
+        return;
+      }
+      state.drillMode = true;
+      state.pool = buildPool(state.unitId, true);
+      state.currentIndex = 0;
+      state.answers = {};
+      state.checked = {};
+      switchView('quiz');
+      renderAll();
+    });
+    document.getElementById('btnQuizView').addEventListener('click', () => switchView('quiz'));
+    document.getElementById('btnMistakesView').addEventListener('click', () => switchView('mistakes'));
+    document.getElementById('btnInstantToggle').addEventListener('click', () => {
+      state.instantFeedback = !state.instantFeedback;
+      document.getElementById('instantLabel').textContent = state.instantFeedback ? 'مفعّل' : 'متأخر';
+      renderQuestionCard();
+      showToast(state.instantFeedback ? 'تم تفعيل التصحيح الفوري' : 'تم التحويل إلى نمط الاختبار');
+    });
+
+    document.getElementById('btnPrev').addEventListener('click', () => {
+      if (state.currentIndex > 0) {
+        state.currentIndex--;
+        renderQuestionCard();
+        renderQuestionGrid();
+      }
+    });
+
+    document.getElementById('btnNext').addEventListener('click', () => {
+      if (state.currentIndex < state.pool.length - 1) {
+        state.currentIndex++;
+        renderQuestionCard();
+        renderQuestionGrid();
+      } else {
+        finalizeAndShowResults();
+      }
+    });
+
+    document.getElementById('btnCheckAnswer').addEventListener('click', checkCurrentAnswer);
+    document.getElementById('btnFinishQuiz').addEventListener('click', finalizeAndShowResults);
+
+    document.getElementById('btnShuffle').addEventListener('click', () => {
+      for (let i = state.pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.pool[i], state.pool[j]] = [state.pool[j], state.pool[i]];
+      }
+      state.currentIndex = 0;
+      renderQuestionCard();
+      renderQuestionGrid();
+      showToast('تم خلط ترتيب الأسئلة');
+    });
+
+    document.getElementById('btnResetUnit').addEventListener('click', () => {
+      state.answers = {};
+      state.checked = {};
+      state.currentIndex = 0;
+      renderQuestionCard();
+      renderQuestionGrid();
+      showToast('تمت إعادة تعيين الوحدة');
+    });
+
+    document.getElementById('btnDrillWrongFromResults').addEventListener('click', () => {
+      state.drillMode = true;
+      state.pool = buildPool(state.unitId, true);
+      state.currentIndex = 0;
+      state.answers = {};
+      state.checked = {};
+      switchView('quiz');
+      renderAll();
+    });
+
+    document.getElementById('btnRetryUnitFromResults').addEventListener('click', () => {
+      state.answers = {};
+      state.checked = {};
+      state.currentIndex = 0;
+      switchView('quiz');
+      renderAll();
+    });
+
+    document.getElementById('btnBackToQuizFromResults').addEventListener('click', () => switchView('quiz'));
+
+    document.querySelectorAll('.review-filter').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.reviewFilter = btn.dataset.reviewFilter;
+        document.querySelectorAll('.review-filter').forEach(b => {
+          const active = b === btn;
+          b.className = `review-filter px-3 py-1.5 rounded-lg text-xs ${active ? 'font-bold bg-[#17191c] text-white' : 'font-semibold border border-[#e5e2da]'}`;
+        });
+        renderReviewList();
+      });
+    });
+
+    document.getElementById('btnStartMistakeDrill').addEventListener('click', () => {
+      if (!Object.keys(persisted.mistakes).length) {
+        showToast('لا توجد أخطاء محفوظة للتدرب عليها');
+        return;
+      }
+      state.drillMode = true;
+      state.pool = buildPool(state.unitId, true);
+      state.currentIndex = 0;
+      state.answers = {};
+      state.checked = {};
+      switchView('quiz');
+      renderAll();
+    });
+
+    document.getElementById('btnClearMistakes').addEventListener('click', () => {
+      persisted.mistakes = {};
+      savePersisted(persisted);
+      updateMistakesBadge();
+      renderMistakesBank();
+      showToast('تم مسح سجل الأخطاء');
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (state.view !== 'quiz') return;
+      const q = state.pool[state.currentIndex];
+      if (!q) return;
+      const keyMap = { '1': 0, '2': 1, '3': 2, '4': 3 };
+      if (keyMap[e.key] !== undefined && keyMap[e.key] < q.opts.length) {
+        selectOption(keyMap[e.key]);
+      } else if (e.key === 'ArrowRight' && state.currentIndex > 0) {
+        state.currentIndex--;
+        renderQuestionCard();
+        renderQuestionGrid();
+      } else if (e.key === 'ArrowLeft' && state.currentIndex < state.pool.length - 1) {
+        state.currentIndex++;
+        renderQuestionCard();
+        renderQuestionGrid();
+      }
+    });
+
+
+
+
+
+
+
+
+
+
+    document.getElementById('btnSaveStudentLogin').addEventListener('click', () => {
+      const name = document.getElementById('studentNameInput').value.trim();
+      const className = document.getElementById('studentClassSelect').value;
+      if (!name) {
+        showToast('اكتب اسمك أولًا');
+        return;
+      }
+      if (!className) {
+        showToast('اختر فصلك أولًا');
+        return;
+      }
+      state.studentProfile = { name, className };
+      saveStudentProfile(state.studentProfile);
+      syncStudentLoginUI();
+      showToast(`تم حفظ تسجيل الدخول: ${name} (${className})`);
+    });
+
+    function printFilteredResults(mode) {
+      const items = state.pool.filter(q => {
+        const chosen = state.answers[q.id];
+        if (mode === 'correct') return chosen === q.ans;
+        return chosen !== q.ans;
+      });
+      const title = mode === 'correct' ? 'الأسئلة الصحيحة' : 'الأسئلة الخاطئة';
+      const studentLabel = state.studentProfile.name ? `${state.studentProfile.name} — ${state.studentProfile.className}` : 'طالب';
+      const rows = items.length
+        ? items.map((q, i) => {
+            const chosen = state.answers[q.id];
+            return `<div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:10px">
+              <div style="font-weight:700;margin-bottom:6px">${i + 1}. ${q.q}</div>
+              <div>إجابتك: <strong>${chosen !== undefined ? `${LETTERS[chosen]} — ${q.opts[chosen]}` : 'لم تُجب'}</strong></div>
+              <div>الصحيحة: <strong>${LETTERS[q.ans]} — ${q.opts[q.ans]}</strong></div>
+              <div style="font-size:12px;color:#475569;margin-top:4px">${q.exp}</div>
+            </div>`;
+          }).join('')
+        : `<p>لا توجد ${title} في هذه الجلسة.</p>`;
+
+      const w = window.open('', '_blank');
+      if (w) {
+        w.document.write(`<html dir="rtl" lang="ar"><head><title>${title}</title><style>body{font-family:'Thmanyah','IBM Plex Sans Arabic',sans-serif;padding:24px;color:#111}</style></head><body><h2>${title}</h2><p>${studentLabel}</p>${rows}<script>window.print();<\/script></body></html>`);
+        w.document.close();
+      } else {
+        window.print();
+      }
+    }
+
+    document.getElementById('btnPrintCorrect').addEventListener('click', () => printFilteredResults('correct'));
+    document.getElementById('btnPrintWrong').addEventListener('click', () => printFilteredResults('wrong'));
+
+
+    function syncStudentLoginUI() {
+      const nameInput = document.getElementById('studentNameInput');
+      const classSelect = document.getElementById('studentClassSelect');
+      const saveBtn = document.getElementById('btnSaveStudentLogin');
+      const badge = document.getElementById('activeStudentBadge');
+      const msg = document.getElementById('studentLoginMsg');
+      const locked = !!(state.studentProfile && state.studentProfile.name);
+
+      if (nameInput) {
+        nameInput.value = state.studentProfile.name || '';
+        nameInput.disabled = locked;
+        nameInput.classList.toggle('bg-[#f7f6f2]', locked);
+      }
+      if (classSelect) {
+        classSelect.value = state.studentProfile.className || 'ثاني 1';
+        classSelect.disabled = locked;
+        classSelect.classList.toggle('bg-[#f7f6f2]', locked);
+      }
+      if (saveBtn) {
+        saveBtn.textContent = locked ? 'مسجّل ✓' : 'حفظ';
+        saveBtn.disabled = locked;
+        saveBtn.classList.toggle('opacity-60', locked);
+      }
+      if (badge) {
+        if (locked) {
+          badge.textContent = `${state.studentProfile.name} · ${state.studentProfile.className} (تسجيل لمرة واحدة)`;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+      const loginCard = document.getElementById('studentLoginCard');
+      if (loginCard) {
+        loginCard.classList.toggle('hidden', locked);
+      }
+      const postLoginMenus = document.getElementById('postLoginMenus');
+      if (postLoginMenus) {
+        postLoginMenus.classList.toggle('hidden', !locked);
+      }
+      if (msg) {
+        msg.textContent = locked
+          ? 'تم تسجيل دخولك مسبقًا وحفظ فصلك؛ لن يُطلب منك إدخال الاسم مرة أخرى في هذا المتصفح.'
+          : 'يُحفظ اسمك وفصلك لمرة واحدة في هذا المتصفح قبل بدء التدريب أو المراجعة.';
+      }
+    }
+
+
+
+
+    // Init
+    state.pool = buildPool(state.unitId, false);
+    renderAll();
+  
+    function renderAllQuestionsReview() {
+      const select = document.getElementById('bankUnitFilter');
+      if (select && !select.options.length) {
+        const allOpt = document.createElement('option');
+        allOpt.value = 'all';
+        allOpt.textContent = `جميع الوحدات (${QUESTIONS.length})`;
+        select.appendChild(allOpt);
+        UNITS.filter(u => u.id !== 'all').forEach(u => {
+          const opt = document.createElement('option');
+          opt.value = u.id;
+          const cnt = QUESTIONS.filter(q => q.unit === u.id).length;
+          opt.textContent = `${u.title} (${cnt})`;
+          select.appendChild(opt);
+        });
+        select.addEventListener('change', () => renderAllQuestionsReview());
+      }
+
+      const unitVal = select ? select.value : 'all';
+      const list = document.getElementById('allQuestionsReviewList');
+      const items = unitVal === 'all' ? QUESTIONS : QUESTIONS.filter(q => q.unit === unitVal);
+      list.innerHTML = '';
+
+      items.forEach((q, i) => {
+        const u = getUnitMeta(q.unit);
+        const card = document.createElement('div');
+        card.className = 'editorial-card p-4 sm:p-5 space-y-2.5';
+        const optsHtml = q.opts.map((opt, idx) => {
+          const isAns = idx === q.ans;
+          return `<div class="px-3 py-2 rounded-xl border text-sm flex items-center gap-2 ${isAns ? 'border-emerald-500 bg-emerald-50 text-emerald-950 font-bold' : 'border-[#efece6] text-[#4b5563]'}">
+            <span class="w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold ${isAns ? 'bg-emerald-700 text-white' : 'bg-[#f7f6f2] text-[#17191c]'}">${LETTERS[idx] || idx + 1}</span>
+            <span>${opt}</span>
+            ${isAns ? '<span class="mr-auto text-xs px-2 py-0.5 rounded-full bg-emerald-700 text-white">الإجابة الصحيحة</span>' : ''}
+          </div>`;
+        }).join('');
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="px-2.5 py-0.5 rounded-full text-white font-bold" style="background:${u.color}">${u.title}</span>
+            <span class="text-[#5c626e] font-bold">سؤال ${i + 1}</span>
+          </div>
+          <p class="font-bold text-base text-[#17191c]">${q.q}</p>
+          <div class="space-y-1.5">${optsHtml}</div>
+          <p class="text-xs text-[#4b5563] pt-1">${q.exp}</p>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    const printBankBtn = document.getElementById('btnPrintBankPdf');
+    if (printBankBtn) {
+      printBankBtn.addEventListener('click', () => window.print());
+    }
+</script>
+</body>
+</html>
